@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/* Bật dark mode theo class `.dark` trên <html> thay vì chỉ nghe media query:
+   người dùng phải TỰ CHỌN được sáng/tối bất kể hệ điều hành đang đặt gì. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens - trích từ GoClaw dashboard thật (card trắng border 0.67px
+ * radius 12, nền off-white, không shadow) nhưng đổi hệ màu: neutral warm ->
+ * cool, primary cam -> xanh Zalo #0068FF.
+ *
+ * Font: bộ font hệ thống giống hệt Zalo PC/Web (bundle chat.zalo.me khai báo chữ tin nhắn là
+ * "14px / 21px SegoeuiPc, Segoe UI, San Francisco, Helvetica Neue...") - Windows ra Segoe UI, Mac ra
+ * San Francisco. Chữ hẹp, đậm vừa nên nhìn gọn; không phải tải font ngoài, đủ dấu tiếng Việt.
+ */
+@theme {
+  --font-sans: "Segoe UI", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Roboto, Arial, sans-serif;
+
+  --color-zalo-50: #eaf2ff;
+  --color-zalo-100: #d6e6ff;
+  --color-zalo-200: #adcdff;
+  --color-zalo-500: #0068ff;
+  --color-zalo-600: #0054d6;
+  --color-zalo-700: #0043ab;
+
+  --color-canvas: #f6f8fb;      /* nền trang */
+  --color-surface: #ffffff;     /* nền card/panel - KHÔNG dùng bg-white trực tiếp */
+  --color-ink: #081c36;         /* chữ chính - đúng màu chữ của Zalo PC */
+  --color-ink-soft: #5a6478;    /* chữ phụ - đo từ ảnh Zalo PC (dòng xem trước, giờ): đậm hơn xám xanh cũ */
+  --color-line: #e4e8ef;        /* border card */
+  --color-tile: #eef1f6;        /* nền tile/hover */
+
+  /* Khung chat theo bảng màu Zalo: nền xám nhạt, tin người khác nền trắng, tin của mình xanh nhạt */
+  --color-chat: #ebecf0;
+  --color-bubble: #ffffff;
+  --color-bubble-self: #e5efff;
+  --color-bubble-self-line: #c7dcfa;
+  --color-chat-ink: #081c36;    /* chữ trong bong bóng */
+  --color-chat-time: #7589a3;   /* giờ trong bong bóng */
+}
+
+/*
+ * Chế độ tối: ĐỊNH NGHĨA LẠI đúng bộ token ở trên, không đụng tới component.
+ * Nhờ vậy `bg-surface`, `text-ink`, `border-line`... trong mọi file tự đổi
+ * theo, không phải rắc `dark:` khắp nơi rồi sót chỗ này chỗ kia.
+ *
+ * Tông xanh đêm (không phải xám trung tính) để giữ đúng chất Zalo. Nền card sáng hơn nền trang một bậc - đó là thứ tạo ra chiều sâu
+ * khi không có bóng đổ.
+ */
+.dark {
+  --color-zalo-50: #16233a;     /* nền nhạt cho mục đang chọn */
+  --color-zalo-100: #1e3357;
+  --color-zalo-200: #2a4573;
+  --color-zalo-500: #3b82f6;    /* sáng hơn bản light để nổi trên nền tối */
+  --color-zalo-600: #60a5fa;
+  --color-zalo-700: #93c5fd;    /* chữ trên nền zalo-50 tối */
+
+  --color-canvas: #0a1020;
+  --color-surface: #111a2e;
+  --color-ink: #e8edf5;
+  --color-ink-soft: #94a3b8;
+  --color-line: #1f2c47;
+  --color-tile: #18243c;
+
+  --color-chat: #0c1322;
+  --color-bubble: #18243c;
+  --color-bubble-self: #1b3358;
+  --color-bubble-self-line: #26467a;
+  --color-chat-ink: #e8edf5;
+  --color-chat-time: #8da2c0;
+}
+
+body {
+  @apply bg-canvas font-sans text-ink antialiased;
+  font-size: 15px;
+  /* Chữ thường đậm 400 như Zalo; tiêu đề / tên đặt font-medium, font-semibold tường minh */
+  font-weight: 400;
+}
+
+/*
+ * Tailwind v4 đổi preflight: button nhận cursor:default (v3 là pointer).
+ * Trả lại pointer cho mọi thứ bấm được thay vì rắc cursor-pointer khắp JSX.
+ */
+/* Ô chọn ngày/giờ native: icon lịch và popup theo đúng nền tối */
+.dark {
+  color-scheme: dark;
+}
+
+/*
+ * Scrollbar mảnh như Zalo PC (skill scroll-and-scrollbar-architecture). Dashboard là app-shell: trang
+ * Hội thoại cuộn trong từng cột (danh sách, khung chat, bảng thông tin), không cuộn cả trang.
+ * Màu theo theme; Chromium dùng ::-webkit-scrollbar (thumb ~6px nổi giữa rãnh trong suốt). Firefox
+ * dùng scrollbar-width/color - CHỈ đặt khi trình duyệt không có ::-webkit-scrollbar, vì Chrome 121+
+ * thấy hai thuộc tính đó là bỏ luôn kiểu ::-webkit-scrollbar bên dưới.
+ */
+:root {
+  --scrollbar-thumb: rgba(8, 28, 54, 0.22);
+  --scrollbar-thumb-hover: rgba(8, 28, 54, 0.4);
+}
+.dark {
+  --scrollbar-thumb: rgba(232, 237, 245, 0.18);
+  --scrollbar-thumb-hover: rgba(232, 237, 245, 0.34);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Vùng cuộn chính giữ sẵn chỗ cho scrollbar: nội dung không xô ngang khi scrollbar hiện/ẩn
+   (Windows dùng scrollbar cổ điển chiếm chỗ; macOS/điện thoại scrollbar nổi nên không đổi gì) */
+@utility scrollbar-stable {
+  scrollbar-gutter: stable;
+}
+
+button:not(:disabled),
+select:not(:disabled),
+summary,
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* Trong @layer components để utility (pl-9...) vẫn override được khi cần */
+@layer components {
+  /* Card chuẩn mẫu: border mảnh, radius 12, KHÔNG shadow, nền đặc trên nền trang trơn */
+  .gc-card {
+    @apply rounded-xl border border-line bg-surface;
+  }
+
+  /* Tile nhỏ trong panel (System Health): nền muted mờ */
+  .gc-tile {
+    @apply rounded-xl border border-line bg-tile/40 p-3;
+  }
+
+  .gc-input {
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-ink outline-none placeholder:text-ink-soft/60 focus:border-zalo-500 focus:ring-2 focus:ring-zalo-100;
+  }
+}
+
+/* Ô soạn tin có định dạng (composer-rich-editor.tsx): trình duyệt bọc chữ trong <font size|color>, <b>, <ul>, <blockquote>...
+   Đổi về đúng cỡ của Zalo (Nhỏ 13px, Trung bình 15px, Lớn 18px, Rất lớn 20px) và vẽ lại danh sách / thụt lề mà preflight
+   của Tailwind đã xóa. Không trong @layer để thắng preflight. */
+.composer-rich-editor {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.composer-rich-editor b,
+.composer-rich-editor strong {
+  font-weight: 600;
+}
+.composer-rich-editor font[size="1"],
+.composer-rich-editor font[size="2"] {
+  font-size: 13px;
+}
+.composer-rich-editor font[size="3"],
+.composer-rich-editor font[size="4"] {
+  font-size: inherit;
+}
+.composer-rich-editor font[size="5"] {
+  font-size: 18px;
+  line-height: 1.35;
+}
+.composer-rich-editor font[size="6"],
+.composer-rich-editor font[size="7"] {
+  font-size: 20px;
+  line-height: 1.35;
+}
+.composer-rich-editor ul,
+.composer-rich-editor ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.composer-rich-editor ul {
+  list-style: disc;
+}
+.composer-rich-editor ol {
+  list-style: decimal;
+}
+/* Lệnh Thụt lề của trình duyệt chèn blockquote kèm style margin 40px: đổi về 24px mỗi bậc như bong bóng tin */
+.composer-rich-editor blockquote {
+  margin: 0 0 0 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
