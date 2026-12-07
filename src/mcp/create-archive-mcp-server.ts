@@ -16,7 +16,7 @@ const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Ngày YYYY-M
  * làm trên dashboard.
  */
 export function createArchiveMcpServer(ctx: ReadToolContext & { readonly readOnly: boolean; readonly outboxFilesDir?: string }): McpServer {
-  const server = new McpServer({ name: "zalo-archive", version: "0.3.0" });
+  const server = new McpServer({ name: "zalo-mcp", version: "0.3.0" });
 
   server.registerTool(
     "list_threads",

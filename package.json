@@ -1,5 +1,5 @@
 {
-  "name": "zalo-archive-mcp",
+  "name": "zalo-mcp",
   "version": "0.3.0",
   "private": true,
   "description": "Kho lưu trữ toàn bộ tin nhắn + file của một tài khoản Zalo cá nhân, có dashboard web; Claude đọc và gửi tin qua MCP, mọi tin đi qua hàng đợi và cổng gửi ở daemon.",

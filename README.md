@@ -1,4 +1,4 @@
-# zalo-archive-mcp
+# zalo-mcp
 
 Kho lưu trữ toàn bộ tin nhắn + file của MỘT tài khoản Zalo cá nhân (gửi và nhận, 1-1 và nhóm),
 có dashboard web để xem/tìm/gửi, và mở cho Claude đọc + gửi tin qua MCP. Không phải chatbot tự
@@ -101,18 +101,18 @@ trùng), và KHÔNG chạy daemon này cùng một bot Zalo khác trên cùng m�
 
 ## Gắn vào Claude (dùng ở mọi phiên)
 
-Thay `C:/duong-dan/zalo-archive-mcp` bằng đường dẫn thật tới thư mục repo trên máy bạn (trên Windows viết dấu `/` cho
+Thay `C:/duong-dan/zalo-mcp` bằng đường dẫn thật tới thư mục repo trên máy bạn (trên Windows viết dấu `/` cho
 gọn). Không cần biến môi trường nào: MCP tự tìm thư mục dữ liệu `data/` theo vị trí repo, dù Claude mở nó từ thư mục nào.
 
 **Claude Code** (dòng lệnh `claude` và tab Code của ứng dụng Claude): cài ở phạm vi `user` để MỌI phiên, ở mọi thư mục, đều
 hỏi được kho. Thiếu `--scope user` thì MCP chỉ có trong đúng thư mục đã chạy lệnh.
 
 ```bash
-claude mcp add --scope user zalo-archive -- node C:/duong-dan/zalo-archive-mcp/node_modules/tsx/dist/cli.mjs --disable-warning=ExperimentalWarning C:/duong-dan/zalo-archive-mcp/src/bin/run-mcp-stdio-server.ts
+claude mcp add --scope user zalo-mcp -- node C:/duong-dan/zalo-mcp/node_modules/tsx/dist/cli.mjs --disable-warning=ExperimentalWarning C:/duong-dan/zalo-mcp/src/bin/run-mcp-stdio-server.ts
 ```
 
-Kiểm tra: `claude mcp get zalo-archive` phải ghi `Scope: User config` và `Status: ✔ Connected`. Gỡ: `claude mcp remove
-zalo-archive -s user`.
+Kiểm tra: `claude mcp get zalo-mcp` phải ghi `Scope: User config` và `Status: ✔ Connected`. Gỡ: `claude mcp remove
+zalo-mcp -s user`.
 
 **Ứng dụng Claude Desktop** (tab chat thường): mở Settings -> Developer -> Edit Config (file `claude_desktop_config.json`,
 trên Windows ở `%APPDATA%\Claude\`, trên macOS ở `~/Library/Application Support/Claude/`), thêm vào `mcpServers` rồi thoát hẳn
@@ -121,19 +121,19 @@ và mở lại ứng dụng:
 ```json
 {
   "mcpServers": {
-    "zalo-archive": {
+    "zalo-mcp": {
       "command": "node",
       "args": [
-        "C:/duong-dan/zalo-archive-mcp/node_modules/tsx/dist/cli.mjs",
+        "C:/duong-dan/zalo-mcp/node_modules/tsx/dist/cli.mjs",
         "--disable-warning=ExperimentalWarning",
-        "C:/duong-dan/zalo-archive-mcp/src/bin/run-mcp-stdio-server.ts"
+        "C:/duong-dan/zalo-mcp/src/bin/run-mcp-stdio-server.ts"
       ]
     }
   }
 }
 ```
 
-File đã có `mcpServers` cho MCP khác thì chỉ thêm khóa `"zalo-archive"` vào trong đó, không tạo `mcpServers` thứ hai.
+File đã có `mcpServers` cho MCP khác thì chỉ thêm khóa `"zalo-mcp"` vào trong đó, không tạo `mcpServers` thứ hai.
 
 Lưu ý:
 - MCP chạy thẳng code trong repo: `git pull` / sửa code xong thì nối lại MCP (Claude Code: lệnh `/mcp` -> Reconnect, hoặc mở
