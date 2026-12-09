@@ -181,6 +181,20 @@ docker compose -f docker-compose.dev.yml up --build -d --force-recreate
 pnpm dev:gateway-proxy                             # gateway giả: http://127.0.0.1:3300
 ```
 
+### Server nhiều người dùng: zalo-gateway + provisioner
+
+`docker-compose.server.yml` chạy hai dịch vụ cùng image:
+- **zalo-gateway** (`127.0.0.1:3160`, sau nginx): đăng nhập Google chỉ email `ALLOWED_EMAIL_DOMAINS`, trang web chỉ từ
+  `OFFICE_IPS` (bắt buộc), chuyển mỗi người tới container `zmcp-<mã>` của họ kèm email đã ký, `/mcp` theo mã trong token
+  (không giới hạn IP), trang **Quản trị** `/admin` (duyệt yêu cầu tài khoản, admin, IP văn phòng, tài nguyên, email thông
+  báo qua Gmail app password, nhật ký).
+- **provisioner**: chương trình duy nhất giữ `docker.sock`, chỉ 6 lệnh (tạo, chạy, tạm dừng, khởi động lại = tạo lại từ
+  image hiện tại, xóa, đọc tài nguyên); image / mạng / trần RAM / quyền ghi cứng; chỉ gateway gọi được.
+
+Cấu hình bí mật ở `.env.gateway` (mẫu `.env.gateway.example`, chmod 600, không commit). Dòng lệnh dự phòng:
+`docker exec zalo-gateway pnpm gateway:admin list | add-user <email> [--admin] | remove-user <email> [--delete-data]`.
+Chạy thử cả bộ trên máy (đăng nhập giả, không qua Google): xem đầu file `docker-compose.gateway-dev.yml`.
+
 ## Giới hạn gửi (sửa trên dashboard -> Cài đặt)
 
 - **Tin lẻ** (gửi cho một người): không trần, không khung giờ, chỉ cách tin trước tối thiểu 3 giây.

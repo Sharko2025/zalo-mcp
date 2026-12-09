@@ -1,0 +1,47 @@
+# CHẠY THỬ TRÊN MÁY toàn bộ: gateway + provisioner + container người dùng thật (đăng nhập giả, không qua Google).
+#   export DEV_SESSION_SECRET=$(openssl rand -hex 32) DEV_PROVISIONER_SECRET=$(openssl rand -hex 32)
+#   docker build -t zalo-mcp:current . && docker compose -f docker-compose.gateway-dev.yml up -d
+#   mở http://127.0.0.1:3160/auth/dev?email=loi@pebsteel.com.vn&next=/admin
+# Dọn: docker compose -f docker-compose.gateway-dev.yml down; docker rm -f $(docker ps -aq -f label=zalo-mcp.instance); docker volume rm $(docker volume ls -q -f label=zalo-mcp.instance)
+name: zalo-mcp-dev
+services:
+  gateway:
+    image: zalo-mcp:current
+    container_name: zalo-gateway
+    command: ["node", "--disable-warning=ExperimentalWarning", "--import", "tsx", "src/bin/run-gateway.ts"]
+    environment:
+      PUBLIC_URL: http://127.0.0.1:3160
+      DEV_LOGIN: "true"
+      GOOGLE_CLIENT_ID: dev
+      GOOGLE_CLIENT_SECRET: dev
+      SESSION_SECRET: ${DEV_SESSION_SECRET:?}
+      PROVISIONER_SECRET: ${DEV_PROVISIONER_SECRET:?}
+      # Máy Mac / Docker Desktop: kết nối từ máy vào container đến từ cổng mạng Docker
+      OFFICE_IPS: 172.31.250.1,192.168.65.0/24,127.0.0.1
+      TRUSTED_PROXY_IPS: 127.0.0.1
+      BOOTSTRAP_ADMINS: loi@pebsteel.com.vn
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_DATA_DIR: /app/gateway-data
+      PROVISIONER_URL: http://zmcp-provisioner:3170
+    volumes: [gateway-data:/app/gateway-data]
+    ports: ["127.0.0.1:3160:3160"]
+    networks: [zalo-mcp-net]
+  provisioner:
+    image: zalo-mcp:current
+    container_name: zmcp-provisioner
+    command: ["node", "--disable-warning=ExperimentalWarning", "--import", "tsx", "src/bin/run-provisioner.ts"]
+    user: root   # Docker Desktop: socket thuộc root, chỉ khi chạy thử trên máy
+    environment:
+      PROVISIONER_SECRET: ${DEV_PROVISIONER_SECRET:?}
+      PROVISIONER_IMAGE: zalo-mcp:current
+      PROVISIONER_NETWORK: zalo-mcp-net
+      PUBLIC_URL: http://127.0.0.1:3160
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    networks: [zalo-mcp-net]
+networks:
+  zalo-mcp-net:
+    name: zalo-mcp-net
+    ipam: { config: [{ subnet: 172.31.250.0/24, gateway: 172.31.250.1 }] }
+volumes:
+  gateway-data:
+    name: zalo-mcp-dev-gateway-data

@@ -1,0 +1,63 @@
+# Zalo MCP trên server chung (n8n-staging). Chạy trong ~/zalo-mcp:
+#   docker build -t zalo-mcp:current .
+#   DOCKER_GID=$(getent group docker | cut -d: -f3) docker compose -f docker-compose.server.yml up -d
+# Cấu hình bí mật ở .env.gateway (quyền 600, KHÔNG commit) - xem .env.gateway.example.
+# Container của từng người (zmcp-u1, zmcp-u2...) do provisioner tạo khi admin bấm Tạo trên trang Quản trị.
+name: zalo-mcp
+services:
+  gateway:
+    image: zalo-mcp:current
+    container_name: zalo-gateway
+    command: ["node", "--disable-warning=ExperimentalWarning", "--import", "tsx", "src/bin/run-gateway.ts"]
+    restart: unless-stopped
+    env_file: .env.gateway
+    environment:
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: "3160"
+      GATEWAY_DATA_DIR: /app/gateway-data
+      PROVISIONER_URL: http://zmcp-provisioner:3170
+      # nginx trên máy -> cổng 127.0.0.1:3160 -> container: kết nối đến từ cổng của mạng zalo-mcp-net
+      TRUSTED_PROXY_IPS: 127.0.0.1,::1,172.31.250.1
+    volumes:
+      - gateway-data:/app/gateway-data
+    ports:
+      - "127.0.0.1:3160:3160"   # chỉ nginx trên cùng máy gọi tới
+    networks: [zalo-mcp-net]
+    mem_limit: 384m
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3160/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  provisioner:
+    image: zalo-mcp:current
+    container_name: zmcp-provisioner
+    command: ["node", "--disable-warning=ExperimentalWarning", "--import", "tsx", "src/bin/run-provisioner.ts"]
+    restart: unless-stopped
+    # Quyền đọc/ghi docker.sock qua nhóm docker của máy (không chạy bằng root)
+    group_add: ["${DOCKER_GID:?đặt DOCKER_GID=$(getent group docker | cut -d: -f3)}"]
+    environment:
+      PROVISIONER_SECRET: ${PROVISIONER_SECRET:?thiếu PROVISIONER_SECRET trong .env.gateway}
+      PROVISIONER_IMAGE: zalo-mcp:current
+      PROVISIONER_NETWORK: zalo-mcp-net
+      PROVISIONER_MEMORY_MB: "512"
+      PUBLIC_URL: ${PUBLIC_URL:?thiếu PUBLIC_URL}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [zalo-mcp-net]   # KHÔNG mở cổng nào: chỉ gateway gọi được
+    mem_limit: 192m
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+networks:
+  zalo-mcp-net:
+    name: zalo-mcp-net
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
+
+volumes:
+  gateway-data:
+    name: zalo-mcp-gateway-data

@@ -14,7 +14,7 @@ describe("ngữ cảnh tool MCP theo nick đang dùng", () => {
   it("chưa có nick: báo cần đăng nhập trên dashboard; đổi nick trên dashboard thì tool theo ngay", () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "zam-mcp-ctx-"));
     const ctx = createActiveAccountToolContext(parseEnv({ DATA_DIR: dataDir }), dataDir);
-    assert.throws(() => ctx.db, /đăng nhập Zalo bằng QR/);
+    assert.throws(() => ctx.db, /đăng nhập bằng QR/);
 
     const registry: AccountRegistry = { activeAccountId: "nick-phu", accounts: [nick("nick-phu"), nick("nick-chinh")] };
     writeAccountRegistry(dataDir, registry);

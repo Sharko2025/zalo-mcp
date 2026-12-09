@@ -11,3 +11,5 @@ plans
 chrome-mcp
 .mcp.json
 docs
+gateway-web/dist
+gateway-data
