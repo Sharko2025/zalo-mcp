@@ -99,7 +99,9 @@ describe("gateway: IP văn phòng", () => {
     const s = setup();
     const page = await s.call("/", { ip: OUTSIDE, headers: { accept: "text/html" } });
     assert.equal(page.status, 403);
-    assert.match(await page.text(), /Chỉ mở trong mạng văn phòng/);
+    const html = await page.text();
+    assert.match(html, /Chỉ mở trong mạng văn phòng/);
+    assert.match(html, /Office network only/, "song ngữ Việt / Anh");
     assert.equal((await s.call("/gw/api/me", { ip: OUTSIDE })).status, 403);
     assert.equal((await s.call("/auth/login", { ip: OUTSIDE })).status, 403, "chặn trước cả bước Google");
     assert.equal((await s.call("/gw/api/me", { ip: OFFICE })).status, 200);
