@@ -51,6 +51,8 @@ describe("gửi file qua kho", () => {
       assert.ok(secretFileReason(p), p);
     }
     for (const p of ["/a/.env.example", "/a/bao-gia.pdf", "/a/id_rsa.pub", "C:\\Users\\a\\Downloads\\anh.jpg"]) assert.equal(secretFileReason(p), null, p);
+    // Dấu phân cách lẫn lộn (Windows trên macOS và ngược lại) vẫn chặn đúng tên file / thư mục
+    for (const p of ["/Users/a/proj\\.env", "C:\\Users\\a/.ssh/config", "D:\\keys\\server.KEY"]) assert.ok(secretFileReason(p), p);
   });
 
   it("đường dẫn trên máy + file trong kho (tên gốc); từ chối: tương đối, không có, bí mật, dữ liệu nội bộ kho, quá 10 file", () => {

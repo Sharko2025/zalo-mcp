@@ -30,10 +30,11 @@ type Dirs = { mediaRoot: string; dataDir: string };
 
 /** Một file trên máy -> mục gửi, hoặc lý do không gửi được */
 function fromPath(filePath: string, name: string, dirs: Dirs): OutboxFile | string {
-  if (!path.isAbsolute(filePath)) return `"${filePath}" không phải đường dẫn tuyệt đối`;
-  if (inside(dirs.dataDir, filePath) && !inside(dirs.mediaRoot, filePath)) return `"${name}" bị chặn: dữ liệu nội bộ của kho (DB, đăng nhập, nhật ký)`;
+  // File bí mật chặn TRƯỚC mọi bước khác: lý do luôn là "bị chặn", kể cả đường dẫn sai kiểu (vd đường dẫn Windows trên macOS)
   const secret = secretFileReason(filePath);
   if (secret) return `"${name}" bị chặn: ${secret}`;
+  if (!path.isAbsolute(filePath)) return `"${filePath}" không phải đường dẫn tuyệt đối`;
+  if (inside(dirs.dataDir, filePath) && !inside(dirs.mediaRoot, filePath)) return `"${name}" bị chặn: dữ liệu nội bộ của kho (DB, đăng nhập, nhật ký)`;
   if (!path.extname(name)) return `"${name}" không có đuôi file - Zalo cần đuôi để biết loại file`;
   let stat: fs.Stats;
   try {
