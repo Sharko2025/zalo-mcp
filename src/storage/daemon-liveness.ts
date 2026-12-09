@@ -14,7 +14,7 @@ export function daemonSendReadiness(db: DatabaseSync, nowMs: number): { ready: t
   if (state !== "running") {
     return {
       ready: false,
-      reason: `Daemon chưa sẵn sàng gửi (trạng thái: ${state ?? "chưa từng chạy"}). Người dùng cần chạy "pnpm start" và đăng nhập Zalo trên dashboard.`,
+      reason: `Daemon chưa sẵn sàng gửi (trạng thái: ${state ?? "chưa từng chạy"}). Người dùng cần đăng nhập Zalo trên dashboard Zalo MCP (chạy trên máy cá nhân: "pnpm start" trước).`,
     };
   }
   const heartbeat = getMeta(db, "listener_heartbeat_at");

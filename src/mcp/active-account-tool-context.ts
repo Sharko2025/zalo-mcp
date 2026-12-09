@@ -36,7 +36,7 @@ export function createActiveAccountToolContext(
       cacheKey = key;
     }
     if (!cached) {
-      throw new Error("Chưa có nick Zalo nào. Người dùng cần chạy dashboard (pnpm start) và đăng nhập Zalo bằng QR.");
+      throw new Error("Chưa có nick Zalo nào. Người dùng cần mở dashboard Zalo MCP, vào Cài đặt › Tài khoản Zalo và đăng nhập bằng QR (chạy trên máy cá nhân: pnpm start trước).");
     }
     return cached;
   };

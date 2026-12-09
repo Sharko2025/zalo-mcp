@@ -14,6 +14,7 @@ data/
 .env.*
 !.env.example
 !.env.production.example
+!.env.gateway.example
 
 *.log
 .DS_Store
@@ -28,3 +29,9 @@ chrome-mcp/
 
 # Dữ liệu của container chạy thử (docker-compose.dev.yml)
 data-dev/
+
+# Build trang gateway
+gateway-web/dist
+# Dữ liệu gateway khi chạy thử trên máy
+gateway-data/
+.env.gateway

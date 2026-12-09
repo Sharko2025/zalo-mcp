@@ -18,11 +18,15 @@
     "stop": "tsx --disable-warning=ExperimentalWarning src/bin/stop-archive-daemon.ts",
     "autostart": "tsx --disable-warning=ExperimentalWarning src/bin/windows-autostart.ts",
     "test": "node --disable-warning=ExperimentalWarning --import tsx --test --test-timeout=60000 \"src/**/*.test.ts\" \"web/src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web && tsc --noEmit -p gateway-web",
     "dev:web": "vite web",
     "build:web": "vite build web",
     "seed-demo": "tsx --disable-warning=ExperimentalWarning src/bin/seed-demo-archive.ts",
-    "dev:gateway-proxy": "tsx --disable-warning=ExperimentalWarning src/bin/dev-gateway-proxy.ts"
+    "dev:gateway-proxy": "tsx --disable-warning=ExperimentalWarning src/bin/dev-gateway-proxy.ts",
+    "gateway": "tsx --disable-warning=ExperimentalWarning src/bin/run-gateway.ts",
+    "provisioner": "tsx --disable-warning=ExperimentalWarning src/bin/run-provisioner.ts",
+    "gateway:admin": "tsx --disable-warning=ExperimentalWarning src/bin/gateway-admin.ts",
+    "build:gateway-web": "vite build gateway-web"
   },
   "packageManager": "pnpm@11.28.7+sha512.2161a30a2dc64b0c0f09786496fbce5f061be96b8ff11f0bc98e6bc675e0074ceb225b9197a278f2f171e6c9fb971bd1df8932e5bc31053baccdd52b15a1ae26",
   "dependencies": {
@@ -31,6 +35,7 @@
     "hono": "^4.13.14",
     "jxl-oxide-wasm": "0.12.6",
     "luxon": "^3.7.2",
+    "nodemailer": "^7.0.13",
     "pino": "^10.4.0",
     "xz-decompress": "0.2.3",
     "zca-js": "2.2.0",
@@ -40,6 +45,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@types/luxon": "^3.7.6",
     "@types/node": "^24.19.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
