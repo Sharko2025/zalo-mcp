@@ -144,6 +144,22 @@ export const IconCheck = (p: IconProps) => (
   </svg>
 );
 
+/** Hai dấu tích: "Đánh dấu tất cả đã đọc" */
+export const IconCheckDouble = (p: IconProps) => (
+  <svg {...iconBase(p)}>
+    <path d="m2 12.5 4.5 4.5L15 8.5" />
+    <path d="m9.5 16 1 1L22 6.5" />
+  </svg>
+);
+
+/** Bong bóng chat có chấm: "Đánh dấu chưa đọc" */
+export const IconChatUnread = (p: IconProps) => (
+  <svg {...iconBase(p)}>
+    <path d="M20 12.5a8 8 0 0 1-11.6 6.6L3.5 20l1-4.6A8 8 0 0 1 13 4.6" />
+    <circle cx="18.5" cy="5.5" r="2.5" fill="currentColor" />
+  </svg>
+);
+
 export const IconWarning = (p: IconProps) => (
   <svg {...iconBase(p)}>
     <path d="M10.3 3.9 2.6 17.2a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />

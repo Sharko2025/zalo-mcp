@@ -42,6 +42,7 @@ import type {
   ThreadMembersResponse,
   ThreadSharedMediaResponse,
   UnreadSummaryResponse,
+  MarkAllReadResponse,
 } from "./archive-api-types";
 
 export class ApiError extends Error {
@@ -141,6 +142,10 @@ export const api = {
   unread: () => request<UnreadSummaryResponse>("/api/unread"),
   /** Đánh dấu đã đọc hội thoại (chỉ trong kho, không báo "đã xem" về Zalo); trả số hội thoại còn chưa đọc */
   markThreadRead: (threadId: string) => post<UnreadSummaryResponse>(`/api/threads/${enc(threadId)}/read`),
+  /** Tự đánh dấu chưa đọc (chấm đỏ không số) */
+  markThreadUnread: (threadId: string) => post<UnreadSummaryResponse>(`/api/threads/${enc(threadId)}/unread`),
+  /** Đánh dấu tất cả hội thoại là đã đọc */
+  markAllThreadsRead: () => post<MarkAllReadResponse>("/api/threads/read-all"),
   threadShared: (threadId: string, p: { kind: "visual" | "file"; limit: number; offset: number }) =>
     request<ThreadSharedMediaResponse>(withQuery(`/api/threads/${enc(threadId)}/shared`, p)),
   threadLinks: (threadId: string, p: { limit: number; offset: number }) =>

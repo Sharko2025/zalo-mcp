@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { faviconBadgeLabel, tabTitle } from "./tab-title-format";
 
 /**
@@ -10,9 +11,25 @@ let iconImage: HTMLImageElement | null = null;
 let originalHrefs: Map<HTMLLinkElement, string> | null = null;
 let drawnLabel = "";
 
+const listeners = new Set<() => void>();
+
 export function setTabUnread(unreadThreads: number): void {
-  state.unread = Math.max(0, Math.floor(unreadThreads));
+  const next = Math.max(0, Math.floor(unreadThreads));
+  const changed = next !== state.unread;
+  state.unread = next;
   apply();
+  if (changed) listeners.forEach((l) => l());
+}
+
+/** Số hội thoại chưa đọc hiện tại (nút "Đánh dấu tất cả đã đọc" chỉ hiện khi > 0) */
+export function useTabUnreadCount(): number {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state.unread,
+  );
 }
 
 export function setTabPage(page: string | null): void {

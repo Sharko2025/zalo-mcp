@@ -243,4 +243,22 @@ describe("dashboard API", () => {
     assert.deepEqual(await r.json(), { unreadThreads: 0 });
     assert.deepEqual(await counts(), [["u-lan", 0]]);
   });
+
+  it("tự đánh dấu chưa đọc (chấm đỏ) + tất cả đã đọc; hội thoại lạ 404", async () => {
+    const s = await setup();
+    const cookie = await login(s);
+    const rows = async () =>
+      ((await (await s.call("/api/threads", { cookie })).json()) as { threads: Array<{ threadId: string; unreadCount: number; markedUnread: boolean }> }).threads.map(
+        (t) => [t.threadId, t.unreadCount, t.markedUnread],
+      );
+    await s.call("/api/threads/u-lan/read", { ...s.json({}), cookie });
+    assert.equal((await s.call("/api/threads/khong-co/unread", { ...s.json({}), cookie })).status, 404);
+    const un = await s.call("/api/threads/u-lan/unread", { ...s.json({}), cookie });
+    assert.deepEqual(await un.json(), { unreadThreads: 1 });
+    assert.deepEqual(await rows(), [["u-lan", 0, true]]);
+
+    const all = await s.call("/api/threads/read-all", { ...s.json({}), cookie });
+    assert.deepEqual(await all.json(), { marked: 1, unreadThreads: 0 });
+    assert.deepEqual(await rows(), [["u-lan", 0, false]]);
+  });
 });
