@@ -5,13 +5,19 @@ import fs from "node:fs";
  * hai daemon cùng account sẽ đá nhau liên tục - đúng kiểu hành vi dễ bị gắn cờ.
  *
  * File khóa của tiến trình đã chết (mất điện, kill -9) được nhận ra qua
- * `process.kill(pid, 0)` và ghi đè.
+ * `process.kill(pid, 0)` và ghi đè. Khóa ghi đúng pid của CHÍNH tiến trình này cũng là khóa cũ: trong container tiến trình
+ * chính luôn là pid 1, container bị xóa đột ngột để lại khóa "pid 1" - nếu coi là còn sống thì container mới tự chặn mình.
  */
+/** Khóa mà CHÍNH tiến trình này đang giữ (để phân biệt với khóa cũ trùng pid sót lại từ container trước) */
+const heldHere = new Set<string>();
+
 export function acquireSingleInstanceLock(lockFile: string): () => void {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       fs.writeFileSync(lockFile, String(process.pid), { flag: "wx" });
+      heldHere.add(lockFile);
       return () => {
+        heldHere.delete(lockFile);
         try {
           if (fs.readFileSync(lockFile, "utf-8").trim() === String(process.pid)) fs.rmSync(lockFile);
         } catch {
@@ -21,7 +27,8 @@ export function acquireSingleInstanceLock(lockFile: string): () => void {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
       const pid = Number(fs.readFileSync(lockFile, "utf-8").trim());
-      if (Number.isInteger(pid) && pid > 0 && isAlive(pid)) {
+      const staleSelf = pid === process.pid && !heldHere.has(lockFile);
+      if (Number.isInteger(pid) && pid > 0 && !staleSelf && isAlive(pid)) {
         throw new Error(`Đã có daemon khác (pid ${pid}) chạy cho account này. Zalo chỉ cho một listener mỗi tài khoản.`);
       }
       // Chỉ xóa nếu file vẫn là khóa CŨ vừa đọc: tiến trình khác có thể vừa thay khóa mới vào
