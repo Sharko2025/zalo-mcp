@@ -2,10 +2,12 @@ import type { UserRow } from "../../src/gateway/gateway-admin-routes";
 import type { EmailSettingsView } from "../../src/gateway/gateway-mailer";
 import type { AccountRequest, LogEntry, OfficeIp } from "../../src/gateway/gateway-store";
 
-export type { UserRow, EmailSettingsView, AccountRequest, LogEntry, OfficeIp };
+import type { DeniedReason } from "../../src/gateway/gateway-app";
+
+export type { UserRow, EmailSettingsView, AccountRequest, LogEntry, OfficeIp, DeniedReason };
 
 export type Me =
-  | { signedIn: false; flash: { reason: string; email: string | null } | null }
+  | { signedIn: false; flash: { reason: DeniedReason; email: string | null } | null }
   | {
       signedIn: true;
       email: string;

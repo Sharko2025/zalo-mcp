@@ -42,6 +42,8 @@ const SESSION_HOURS = 12;
 const HOP_BY_HOP = ["connection", "keep-alive", "transfer-encoding", "upgrade", "proxy-connection", "te", "trailer", "host", "content-length"];
 
 export type Session = { e: string; n: string; exp: number };
+/** Lý do bị từ chối đăng nhập (trang gateway hiện song ngữ theo mã này) */
+export type DeniedReason = "domain" | "expired" | "cancelled" | "exchange" | "invalid";
 
 export type GatewayDeps = {
   env: GatewayEnv;
@@ -129,12 +131,12 @@ export function createGatewayApp(d: GatewayDeps): Hono {
   app.get("/auth/callback", async (c) => {
     const flow = unsignValue<{ s: string; nn: string; nx: string; exp: number }>(env.SESSION_SECRET, getCookie(c, OAUTH_COOKIE));
     deleteCookie(c, OAUTH_COOKIE, { path: "/" });
-    const fail = (reason: string, email: string | null = null) => {
+    const fail = (reason: DeniedReason, email: string | null = null) => {
       setCookie(c, FLASH_COOKIE, signValue(env.SESSION_SECRET, { r: reason, e: email, exp: Math.floor(Date.now() / 1000) + 300 }), cookieOpts(300));
       return c.redirect("/gw/denied");
     };
-    if (!flow || flow.s !== c.req.query("state")) return fail("Đăng nhập quá lâu hoặc bị gián đoạn. Thử lại.");
-    if (c.req.query("error") || !c.req.query("code")) return fail("Đăng nhập bị hủy hoặc Google từ chối.");
+    if (!flow || flow.s !== c.req.query("state")) return fail("expired");
+    if (c.req.query("error") || !c.req.query("code")) return fail("cancelled");
     let idToken = "";
     try {
       idToken =
@@ -146,10 +148,10 @@ export function createGatewayApp(d: GatewayDeps): Hono {
         ).id_token ?? "";
     } catch (err) {
       d.log?.warn({ err }, "Đổi code Google lỗi");
-      return fail("Không xác nhận được đăng nhập với Google. Thử lại.");
+      return fail("exchange");
     }
     const claims = idTokenClaims(idToken, { clientId: env.GOOGLE_CLIENT_ID, nonce: flow.nn });
-    if (!claims) return fail("Thông tin đăng nhập không hợp lệ.");
+    if (!claims) return fail("invalid");
     return startSession(c, claims.email, claims.name, flow.nx, fail);
   });
 
@@ -160,10 +162,10 @@ export function createGatewayApp(d: GatewayDeps): Hono {
     return startSession(c, email, email, safeNext(c.req.query("next")), (r) => c.json({ error: r }, 403));
   });
 
-  function startSession(c: Context, email: string, name: string, next: string, fail: (reason: string, email?: string | null) => Response) {
+  function startSession(c: Context, email: string, name: string, next: string, fail: (reason: DeniedReason, email?: string | null) => Response) {
     if (!emailDomainAllowed(email, env.ALLOWED_EMAIL_DOMAINS)) {
       log(db, "signin", email, "Từ chối đăng nhập: ngoài tên miền công ty");
-      return fail(`Tài khoản ${email} không được dùng Zalo MCP. Hãy dùng email công ty, hoặc liên hệ IT.`, email);
+      return fail("domain", email);
     }
     log(db, "signin", email, `Đăng nhập Google từ ${clientIp(c) ?? "?"}`);
     setCookie(c, SESSION_COOKIE, signValue(env.SESSION_SECRET, { e: email, n: name.slice(0, 80), exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600 }), cookieOpts(SESSION_HOURS * 3600));
@@ -184,7 +186,7 @@ export function createGatewayApp(d: GatewayDeps): Hono {
     await next();
   });
   gw.get("/me", (c) => {
-    const flash = unsignValue<{ r: string; e: string | null; exp: number }>(env.SESSION_SECRET, getCookie(c, FLASH_COOKIE));
+    const flash = unsignValue<{ r: DeniedReason; e: string | null; exp: number }>(env.SESSION_SECRET, getCookie(c, FLASH_COOKIE));
     const s = session(c);
     if (!s) return c.json({ signedIn: false, flash: flash ? { reason: flash.r, email: flash.e } : null });
     const user = getUser(db, s.e);
@@ -316,6 +318,9 @@ export type InstanceCall = <T>(user: GatewayUser, pathAndQuery: string, init?: {
 function blockedPage(): string {
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zalo MCP</title>
 <style>body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#081c36;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px}
-.c{max-width:360px}.n{font-size:44px;font-weight:700;color:#c9d2e0;margin:0}.t{font-size:18px;font-weight:700;margin:8px 0}.s{font-size:14px;color:#5a6478;line-height:1.5;margin:0}</style></head>
-<body><div class="c"><p class="n">403</p><p class="t">Chỉ mở trong mạng văn phòng</p><p class="s">Trang Zalo MCP chỉ truy cập được từ IP văn phòng Pebsteel. Kết nối AI qua MCP không bị giới hạn này.</p></div></body></html>`;
+.c{max-width:380px}.n{font-size:44px;font-weight:700;color:#c9d2e0;margin:0}.t{font-size:18px;font-weight:700;margin:8px 0 2px}.te{font-size:14px;font-weight:600;color:#5a6478;margin:0 0 12px}
+.s{font-size:14px;color:#33405a;line-height:1.5;margin:0}.se{font-size:13px;color:#5a6478;line-height:1.5;margin:6px 0 0}</style></head>
+<body><div class="c"><p class="n">403</p><p class="t">Chỉ mở trong mạng văn phòng</p><p class="te" lang="en">Office network only</p>
+<p class="s">Trang Zalo MCP chỉ truy cập được từ IP văn phòng Pebsteel. Kết nối AI qua MCP không bị giới hạn này.</p>
+<p class="se" lang="en">Zalo MCP can only be opened from Pebsteel office IPs. AI connections via MCP are not restricted.</p></div></body></html>`;
 }
