@@ -100,6 +100,8 @@ export async function recreateInstance(docker: DockerApi, cfg: ProvisionerConfig
   checkId(id);
   const info = (await call(docker, "GET", `/containers/${containerName(id)}/json`)) as { Config?: { Env?: string[]; Labels?: Record<string, string> } };
   if (info.Config?.Labels?.[INSTANCE_LABEL] !== id) throw new ProvisionError(409, "Container không phải của Zalo MCP");
+  // Dừng êm trước (daemon dọn khóa, đóng phiên Zalo gọn) rồi mới xóa
+  await call(docker, "POST", `/containers/${containerName(id)}/stop?t=15`, undefined, [204, 304]);
   const keep = (info.Config.Env ?? []).filter((v) => /^(DEPLOY_MODE|GATEWAY_OWNER_EMAIL|GATEWAY_SHARED_SECRET|MCP_INSTANCE_ID|DASHBOARD_ALLOWED_HOSTS|DASHBOARD_HOST)=/.test(v));
   await call(docker, "DELETE", `/containers/${containerName(id)}?force=true`);
   await call(docker, "POST", `/containers/create?name=${containerName(id)}`, containerSpec(cfg, id, [...keep, `PUBLIC_URL=${cfg.publicUrl}`]));
@@ -109,6 +111,7 @@ export async function recreateInstance(docker: DockerApi, cfg: ProvisionerConfig
 /** 5. Xóa container; xóa luôn dữ liệu chỉ khi admin chọn (không khôi phục được) */
 export async function deleteInstance(docker: DockerApi, id: string, deleteData: boolean): Promise<void> {
   checkId(id);
+  await call(docker, "POST", `/containers/${containerName(id)}/stop?t=15`, undefined, [204, 304, 404]);
   await call(docker, "DELETE", `/containers/${containerName(id)}?force=true`, undefined, [204, 404]);
   if (deleteData) await call(docker, "DELETE", `/volumes/${volumeName(id)}?force=true`, undefined, [204, 404]);
 }

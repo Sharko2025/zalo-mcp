@@ -83,7 +83,11 @@ describe("provisioner: 6 lệnh cố định", () => {
     calls.length = 0;
     assert.equal((await req(app, "POST", "/instances/u1/restart")).status, 200);
     assert.ok(containers.get("zmcp-u1")!.Env.includes(`GATEWAY_SHARED_SECRET=${secretHex}`));
-    assert.deepEqual(calls.map((c) => c.method), ["GET", "DELETE", "POST", "POST"]);
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.path.split("?")[0]}`),
+      ["GET /containers/zmcp-u1/json", "POST /containers/zmcp-u1/stop", "DELETE /containers/zmcp-u1", "POST /containers/create", "POST /containers/zmcp-u1/start"],
+      "dừng êm trước khi xóa (daemon kịp dọn khóa)",
+    );
 
     calls.length = 0;
     await req(app, "POST", "/instances/u1/delete", { deleteData: false });

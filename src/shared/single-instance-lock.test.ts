@@ -17,6 +17,15 @@ describe("acquireSingleInstanceLock", () => {
     acquireSingleInstanceLock(file)();
   });
 
+  it("khóa ghi pid của chính tiến trình này nhưng không do nó giữ (container trước bị xóa đột ngột, pid 1) thì được thay", () => {
+    const file = path.join(dir, "c.lock");
+    fs.writeFileSync(file, String(process.pid));
+    const release = acquireSingleInstanceLock(file);
+    assert.throws(() => acquireSingleInstanceLock(file), /một listener/, "khóa đang giữ thật thì vẫn từ chối");
+    release();
+    assert.equal(fs.existsSync(file), false);
+  });
+
   it("khóa của tiến trình đã chết thì được thay", () => {
     const file = path.join(dir, "b.lock");
     fs.writeFileSync(file, "999999");
