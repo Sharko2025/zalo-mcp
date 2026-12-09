@@ -10,13 +10,25 @@ export type PendingAttachment = { key: string; file: File; as: SendAs; previewUr
  * Khay file chờ gửi như Zalo: file chọn bằng nút ảnh / file / thư mục, dán hay kéo thả đều nằm chờ dưới ô nhập, còn bỏ / thêm
  * được; bấm Enter / nút gửi mới gửi (ảnh thành chùm, file khác thành thẻ file, chữ đi sau cùng). Ảnh xem trước dùng URL tạm của trình duyệt, bỏ file / gửi xong thì thu hồi.
  */
-export function useComposerAttachments(onProblem: (message: string) => void) {
-  const [items, setItems] = useState<PendingAttachment[]>([]);
+export function useComposerAttachments(
+  onProblem: (message: string) => void,
+  keep?: { initial: PendingAttachment[]; onLeave: (items: PendingAttachment[]) => void },
+) {
+  const [items, setItems] = useState<PendingAttachment[]>(() => keep?.initial ?? []);
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const seq = useRef(0);
+  const seq = useRef(Math.max(0, ...(keep?.initial ?? []).map((i) => Number(i.key.slice(1)) || 0)));
+  const keepRef = useRef(keep);
+  keepRef.current = keep;
 
-  useEffect(() => () => itemsRef.current.forEach((i) => i.previewUrl && URL.revokeObjectURL(i.previewUrl)), []);
+  // Rời hội thoại: khay file giữ lại cho lần quay lại (ảnh xem trước còn dùng, không thu hồi); không giữ thì thu hồi
+  useEffect(
+    () => () => {
+      if (keepRef.current) keepRef.current.onLeave(itemsRef.current);
+      else itemsRef.current.forEach((i) => i.previewUrl && URL.revokeObjectURL(i.previewUrl));
+    },
+    [],
+  );
 
   /** `as` có sẵn khi chọn bằng nút (ảnh / file / thư mục); dán / kéo thả thì mỗi file tự xếp theo đuôi */
   const add = useCallback(

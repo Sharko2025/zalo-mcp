@@ -40,7 +40,7 @@ export function LoginPage() {
       <div className="gc-card w-full max-w-sm p-8">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           <img src="/app-logo.png" alt="" className="h-16 w-16" />
-          <div className="text-[20px] font-bold tracking-tight text-ink">Kho Zalo</div>
+          <div className="text-[20px] font-bold tracking-tight text-ink">Zalo MCP</div>
           <div className="text-[13px] text-ink-soft">Kho lưu trữ tin nhắn tài khoản Zalo cá nhân</div>
         </div>
 

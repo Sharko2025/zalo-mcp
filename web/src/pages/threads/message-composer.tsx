@@ -4,6 +4,7 @@ import { useDashboardShell } from "../../layout/dashboard-shell-context";
 import { IconWarning } from "../../shared/dashboard-icons";
 import { nowInZone } from "../../shared/format-archive-time";
 import { ComposerAttachmentStrip } from "./composer-attachment-strip";
+import { loadDraft, loadDraftExtras, notifyDraftsChanged, saveDraft, saveDraftAttachments } from "./composer-draft-store";
 import { EMPTY_FORMAT, type FormatState } from "./composer-editor-commands";
 import { ComposerFormatToolbar } from "./composer-format-toolbar";
 import { ComposerReplyStrip } from "./composer-reply-strip";
@@ -49,7 +50,13 @@ export function MessageComposer({
   replyTarget?: ArchivedMessage | null;
   onCancelReply?: () => void;
 }) {
-  const { me, killSwitch } = useDashboardShell();
+  const { me, killSwitch, session } = useDashboardShell();
+  // Chữ đang gõ dở giữ riêng từng nick + hội thoại (composer-draft-store.ts)
+  const account = session?.account?.id ?? null;
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  /** Nick đã điền lại chữ gõ dở: chỉ lưu sau bước này, để ô trống lúc mới mở không xóa mất bản đã lưu */
+  const restoredFor = useRef<string | null>(null);
   const editor = useRef<ComposerEditorHandle>(null);
   const [content, setContent] = useState({ length: 0, empty: true });
   const [formatOn, setFormatOn] = useState(loadFormatOn);
@@ -60,7 +67,13 @@ export function MessageComposer({
   const [sendTime, setSendTime] = useState("");
   const tracking = useOutboxItemTracking(NOOP);
   const [attachError, setAttachError] = useState<string | null>(null);
-  const attachments = useComposerAttachments(setAttachError);
+  const [keptFiles] = useState(() => (account ? loadDraftExtras(account, threadId).attachments : []));
+  const attachments = useComposerAttachments(setAttachError, {
+    initial: keptFiles,
+    onLeave: (items) => {
+      if (accountRef.current) saveDraftAttachments(accountRef.current, threadId, items);
+    },
+  });
   // Chọn ảnh / file / thư mục xong thì vào khay chờ (không gửi ngay) như Zalo
   const pickers = useComposerFilePickers((files, as) => {
     setAttachError(null);
@@ -86,6 +99,19 @@ export function MessageComposer({
     if (replyTarget) editor.current?.focus();
   }, [replyTarget]);
 
+  // Quay lại hội thoại: điền lại chữ + định dạng đang gõ dở, con trỏ ở cuối để gõ tiếp
+  useEffect(() => {
+    if (!account || restoredFor.current === account) return;
+    restoredFor.current = account;
+    const ed = editor.current;
+    const draft = loadDraft(account, threadId);
+    if (!ed || !draft || ed.read().text) return;
+    ed.setValue(draft);
+    ed.focusEnd();
+  }, [account, threadId]);
+  // Rời hội thoại: danh sách bên trái hiện "Đang soạn: ..." với chữ mới nhất
+  useEffect(() => () => notifyDraftsChanged(), []);
+
   const toggleFormat = useCallback(() => {
     setFormatOn((on) => {
       try {
@@ -98,7 +124,15 @@ export function MessageComposer({
     editor.current?.focus();
   }, []);
 
-  const onContent = useCallback((v: { length: number; empty: boolean }) => setContent(v), []);
+  const onContent = useCallback(
+    (v: { length: number; empty: boolean }) => {
+      setContent(v);
+      const a = accountRef.current;
+      // Gửi xong ô soạn trống thì bản đang gõ cũng xóa theo
+      if (a && restoredFor.current === a && editor.current) saveDraft(a, threadId, editor.current.read());
+    },
+    [threadId],
+  );
   const onFiles = useCallback(
     (files: File[]) => {
       setAttachError(null);

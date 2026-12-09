@@ -514,4 +514,10 @@ export const ARCHIVE_MIGRATIONS: readonly string[] = [
     finished_at TEXT NOT NULL
   );
   `,
+  // 37: dashboard đánh dấu đã đọc từng hội thoại (chỉ lưu trong kho, KHÔNG báo "đã xem" về Zalo). Kho đang có thì coi như đã
+  // đọc hết tới tin mới nhất, để lần đầu nâng cấp không bật số đỏ trên mọi hội thoại
+  `
+  ALTER TABLE threads ADD COLUMN last_read_at TEXT;
+  UPDATE threads SET last_read_at = last_message_at WHERE last_message_at IS NOT NULL;
+  `,
 ];

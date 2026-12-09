@@ -29,7 +29,7 @@ export type UnrepliedThread = {
 
 // Không phải lời người nhắn: thông báo nhóm, bình chọn, thiệp, thẻ tin / tin quảng cáo của Zalo và OA
 const NOT_CONVERSATION = ["group_event", "group.poll", "chat.ecard", "chat.list.action", "chat.webcontent", "chat.webcontent.v2"];
-const NOT_CONVERSATION_SQL = NOT_CONVERSATION.map((t) => `'${t}'`).join(", ");
+export const NOT_CONVERSATION_SQL = NOT_CONVERSATION.map((t) => `'${t}'`).join(", ");
 /** 1-1: chỉ xét chừng này tin gần nhất - đủ số này thì số tin chờ có thể còn nhiều hơn */
 export const UNREPLIED_SCAN_LIMIT = 50;
 const SCAN_LIMIT = UNREPLIED_SCAN_LIMIT;

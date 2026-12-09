@@ -13,8 +13,17 @@ const NOTICE_MS = 3_500;
  * Copy, Chọn nhiều tin nhắn, Xóa khỏi kho (hộp xác nhận có số tin + dung lượng file sẽ mất). Nick Chỉ đọc vẫn xóa
  * được (chỉ đụng kho trên máy) nhưng không trả lời / chuyển tiếp.
  */
-export function useMessageActions({ readOnly, onDeleted }: { readOnly: boolean; onDeleted: (ids: number[]) => void }) {
-  const [replyTarget, setReplyTarget] = useState<ArchivedMessage | null>(null);
+export function useMessageActions({
+  readOnly,
+  onDeleted,
+  initialReplyTarget = null,
+}: {
+  readOnly: boolean;
+  onDeleted: (ids: number[]) => void;
+  /** Đổi hội thoại rồi quay lại: tin đang trả lời dở (chỉ giữ trong trang) */
+  initialReplyTarget?: ArchivedMessage | null;
+}) {
+  const [replyTarget, setReplyTarget] = useState<ArchivedMessage | null>(initialReplyTarget);
   const [forwardTarget, setForwardTarget] = useState<ArchivedMessage | null>(null);
   /** null = không ở chế độ Chọn nhiều tin nhắn */
   const [selected, setSelected] = useState<Set<number> | null>(null);
