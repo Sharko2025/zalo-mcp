@@ -10,9 +10,9 @@ import { archiveTotals, countBy, dailyMessageCounts, topThreadsSince } from "../
 import { groupMosaicIfNoAvatar, lastMessagePreview } from "../../storage/thread-list-extras.js";
 import { storedMediaTotals } from "../../storage/storage-browse-queries.js";
 import { setThreadPinned } from "../../storage/thread-pin-store.js";
-import { markThreadRead, threadUnreadCount, unreadThreadCount } from "../../storage/thread-read-state-store.js";
+import { markAllThreadsRead, markThreadRead, markThreadUnread, threadReadState, unreadThreadCount } from "../../storage/thread-read-state-store.js";
 import { getMeta } from "../../storage/thread-directory-store.js";
-import type { OverviewResponse, ThreadListResponse, ThreadMessagesResponse, UnreadSummaryResponse } from "../dashboard-api-contract.js";
+import type { MarkAllReadResponse, OverviewResponse, ThreadListResponse, ThreadMessagesResponse, UnreadSummaryResponse } from "../dashboard-api-contract.js";
 import type { DashboardContext } from "../dashboard-context.js";
 import { toArchivedMessage } from "../dashboard-dto-mappers.js";
 
@@ -79,7 +79,7 @@ export function archiveBrowseRoutes(ctx: DashboardContext): Hono {
       ...t,
       lastMessage: lastMessagePreview(db, t.threadId, t.threadType) as ThreadListResponse["threads"][number]["lastMessage"],
       ...groupAvatarParts(t.threadType, t.threadId, t.avatarUrl),
-      unreadCount: threadUnreadCount(db, t.threadId, t.threadType),
+      ...threadReadState(db, t.threadId, t.threadType),
     }));
     return c.json({ threads, total: page.total } satisfies ThreadListResponse);
   });
@@ -123,10 +123,20 @@ export function archiveBrowseRoutes(ctx: DashboardContext): Hono {
     return c.json({ pinned: body.pinned });
   });
 
-  // Mở hội thoại lúc tab đang hiện: đánh dấu đã đọc. Chỉ lưu trong kho (không gọi Zalo) - nick Chỉ đọc vẫn dùng được
-  app.post("/threads/:threadId/read", (c) => {
-    if (!markThreadRead(db, c.req.param("threadId"), new Date().toISOString())) return c.json({ error: "Không có hội thoại này" }, 404);
-    return c.json({ unreadThreads: unreadThreadCount(db) } satisfies UnreadSummaryResponse);
+  // Đã đọc / chưa đọc: chỉ lưu trong kho (không gọi Zalo) - nick Chỉ đọc vẫn dùng được. Đã đọc: mở hội thoại lúc tab đang
+  // hiện, hoặc menu ⋯; chưa đọc: menu ⋯ / chuột phải (chấm đỏ không số)
+  for (const [action, mark] of [
+    ["read", markThreadRead],
+    ["unread", markThreadUnread],
+  ] as const) {
+    app.post(`/threads/:threadId/${action}`, (c) => {
+      if (!mark(db, c.req.param("threadId"), new Date().toISOString())) return c.json({ error: "Không có hội thoại này" }, 404);
+      return c.json({ unreadThreads: unreadThreadCount(db) } satisfies UnreadSummaryResponse);
+    });
+  }
+  app.post("/threads/read-all", (c) => {
+    const marked = markAllThreadsRead(db, new Date().toISOString());
+    return c.json({ marked, unreadThreads: unreadThreadCount(db) } satisfies MarkAllReadResponse);
   });
 
   return app;

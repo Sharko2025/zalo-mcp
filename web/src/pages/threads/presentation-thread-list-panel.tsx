@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ThreadListItem } from "../../archive-api-types";
 import { api, errorText } from "../../dashboard-api-client";
 import { useArchiveTimeZone, useDashboardShell } from "../../layout/dashboard-shell-context";
-import { onThreadRead } from "../../shared/thread-read-state";
+import { applyReadStateChange } from "../../shared/read-state-change";
+import { onReadStateChange, setThreadReadState } from "../../shared/thread-read-state";
 import { usePresentationMode } from "../../layout/presentation-mode-context";
 import { IconPlus, IconPresentation, IconSearch } from "../../shared/dashboard-icons";
 import { canSearchToAdd, MAX_ADD_SEARCH_RESULTS, MIN_ADD_SEARCH_CHARS } from "../../shared/presentation-mode-state";
@@ -56,8 +57,8 @@ export function PresentationThreadListPanel({ selectedId, onSelect }: { selected
   // Tin mới tới / ghim: tải lại lặng lẽ, thứ tự theo tin mới nhất như danh sách thường
   useArchiveLiveChanges(() => void load(true));
   useOnThreadsChanged(useCallback(() => void load(true), [load]));
-  // Vừa đọc một hội thoại: bỏ số đỏ ngay
-  useEffect(() => onThreadRead((id) => setThreads((cur) => cur.map((t) => (t.threadId === id && t.unreadCount > 0 ? { ...t, unreadCount: 0 } : t)))), []);
+  // Vừa đổi đã đọc / chưa đọc: áp ngay
+  useEffect(() => onReadStateChange((c) => setThreads((cur) => applyReadStateChange(cur, c))), []);
 
   useEffect(() => {
     if (!canSearchToAdd(q)) return setHits(null);
@@ -78,6 +79,9 @@ export function PresentationThreadListPanel({ selectedId, onSelect }: { selected
   };
   const togglePin = (t: ThreadListItem) => {
     setThreadPinned(t.threadId, !t.pinned).catch((err: unknown) => setError(errorText(err)));
+  };
+  const readState = (t: ThreadListItem, kind: "read" | "unread") => {
+    setThreadReadState(t.threadId, kind).catch((err: unknown) => setError(errorText(err)));
   };
   const typed = query.trim() !== "";
 
@@ -131,6 +135,7 @@ export function PresentationThreadListPanel({ selectedId, onSelect }: { selected
                 timeZone={tz}
                 onSelect={onSelect}
                 onTogglePin={togglePin}
+                onReadState={readState}
                 draft={drafts[t.threadId]?.text ?? null}
               />
             </li>

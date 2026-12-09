@@ -520,4 +520,8 @@ export const ARCHIVE_MIGRATIONS: readonly string[] = [
   ALTER TABLE threads ADD COLUMN last_read_at TEXT;
   UPDATE threads SET last_read_at = last_message_at WHERE last_message_at IS NOT NULL;
   `,
+  // 38: tự đánh dấu "chưa đọc" một hội thoại trên dashboard (chấm đỏ không số, như Zalo) - lúc đánh dấu; NULL = không đánh dấu
+  `
+  ALTER TABLE threads ADD COLUMN marked_unread_at TEXT;
+  `,
 ];

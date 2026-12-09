@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SearchResult, ThreadListItem } from "../../archive-api-types";
 import { api, errorText } from "../../dashboard-api-client";
 import { useArchiveTimeZone, useDashboardShell } from "../../layout/dashboard-shell-context";
-import { onThreadRead } from "../../shared/thread-read-state";
-import { IconSearch } from "../../shared/dashboard-icons";
+import { applyReadStateChange } from "../../shared/read-state-change";
+import { useTabUnreadCount } from "../../shared/browser-tab-indicator";
+import { useConfirmDialog } from "../../shared/confirm-dialog";
+import { markAllThreadsRead, onReadStateChange, setThreadReadState } from "../../shared/thread-read-state";
+import { IconCheckDouble, IconSearch } from "../../shared/dashboard-icons";
 import { EmptyState, ErrorNote, formatNumber, LoadingText } from "../../shared/ui-bits";
 import { useDebouncedValue } from "../../shared/use-debounced-value";
 import { useLoadMoreWhenVisible } from "../../shared/use-load-more-when-visible";
@@ -86,8 +89,8 @@ export function ThreadListPanel({
       setTotal(r.total);
     },
   });
-  // Vừa đọc một hội thoại: bỏ số đỏ ngay, không chờ lần tải lại
-  useEffect(() => onThreadRead((id) => setThreads((cur) => cur.map((t) => (t.threadId === id && t.unreadCount > 0 ? { ...t, unreadCount: 0 } : t)))), []);
+  // Vừa đổi đã đọc / chưa đọc (mở hội thoại, menu ⋯, tất cả đã đọc): áp ngay, không chờ lần tải lại
+  useEffect(() => onReadStateChange((c) => setThreads((cur) => applyReadStateChange(cur, c))), []);
   const closeSearch = () => {
     setQuery("");
     setSearchOpen(false);
@@ -121,15 +124,44 @@ export function ThreadListPanel({
   const togglePin = (t: ThreadListItem) => {
     setThreadPinned(t.threadId, !t.pinned).catch((err: unknown) => setError(errorText(err)));
   };
+  const readState = (t: ThreadListItem, kind: "read" | "unread") => {
+    setThreadReadState(t.threadId, kind).catch((err: unknown) => setError(errorText(err)));
+  };
+  // "Đánh dấu tất cả đã đọc": chỉ hiện khi đang có hội thoại chưa đọc; hỏi lại một lần vì số chưa đọc mất là không lấy lại được
+  const unreadThreads = useTabUnreadCount();
+  const { confirm, confirmDialog } = useConfirmDialog();
+  const readAll = async () => {
+    const ok = await confirm({
+      title: `Đánh dấu ${formatNumber(unreadThreads)} hội thoại là đã đọc?`,
+      message: "Chỉ trong kho, Zalo trên điện thoại không đổi.",
+      confirmLabel: "Đánh dấu đã đọc",
+      cancelLabel: "Hủy",
+      tone: "normal",
+    });
+    if (ok) await markAllThreadsRead().catch((err: unknown) => setError(errorText(err)));
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-surface">
       {/* Tiêu đề kèm tổng số hội thoại (người dùng muốn luôn thấy), ô tìm kiếm nền xám liền như Zalo PC */}
       <div className="border-b border-line px-4 pt-3">
         {!searching && (
-          <h1 className="mb-2.5 text-[16px] font-semibold text-ink">
-            Hội thoại <span className="text-[13px] font-medium text-ink-soft">({formatNumber(total)})</span>
-          </h1>
+          <div className="mb-2.5 flex items-center gap-2">
+            <h1 className="min-w-0 flex-1 text-[16px] font-semibold text-ink">
+              Hội thoại <span className="text-[13px] font-medium text-ink-soft">({formatNumber(total)})</span>
+            </h1>
+            {unreadThreads > 0 && (
+              <button
+                type="button"
+                onClick={() => void readAll()}
+                title="Đánh dấu tất cả đã đọc"
+                aria-label="Đánh dấu tất cả đã đọc"
+                className="-my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zalo-500 hover:bg-zalo-50 dark:hover:bg-zalo-500/15"
+              >
+                <IconCheckDouble size={20} />
+              </button>
+            )}
+          </div>
         )}
         <div className={`flex items-center gap-2 ${searching && query.trim() !== "" ? "" : "pb-3"}`}>
           <div className="relative min-w-0 flex-1">
@@ -198,6 +230,7 @@ export function ThreadListPanel({
                 timeZone={tz}
                 onSelect={onSelect}
                 onTogglePin={togglePin}
+                onReadState={readState}
                 draft={drafts[t.threadId]?.text ?? null}
               />
             </li>
@@ -209,6 +242,7 @@ export function ThreadListPanel({
           </>
         )}
       </div>
+      {confirmDialog}
     </div>
   );
 }

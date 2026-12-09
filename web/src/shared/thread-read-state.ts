@@ -1,31 +1,60 @@
 import { useCallback, useEffect, useRef } from "react";
 import { api } from "../dashboard-api-client";
 import { setTabUnread } from "./browser-tab-indicator";
+import type { ReadStateChange } from "./read-state-change";
 import { useArchiveLiveChanges } from "./use-archive-live-changes";
 
 /**
  * Tin chưa đọc phía trang: đánh dấu đã đọc hội thoại đang mở khi tab đang hiện trên màn hình, và giữ số hội thoại chưa đọc
  * cho tên + icon tab. Danh sách hội thoại nghe sự kiện để bỏ số đỏ của hội thoại vừa đọc ngay, không chờ tải lại.
  */
-const THREAD_READ = "zalo-mcp:thread-read";
+const READ_STATE = "zalo-mcp:read-state";
 
-export function onThreadRead(handler: (threadId: string) => void): () => void {
-  const l = (e: Event) => handler((e as CustomEvent<string>).detail);
-  window.addEventListener(THREAD_READ, l);
-  return () => window.removeEventListener(THREAD_READ, l);
+export function onReadStateChange(handler: (c: ReadStateChange) => void): () => void {
+  const l = (e: Event) => handler((e as CustomEvent<ReadStateChange>).detail);
+  window.addEventListener(READ_STATE, l);
+  return () => window.removeEventListener(READ_STATE, l);
+}
+
+function announce(c: ReadStateChange, unreadThreads: number): void {
+  setTabUnread(unreadThreads);
+  window.dispatchEvent(new CustomEvent(READ_STATE, { detail: c }));
+}
+
+/** Menu ⋯ / chuột phải: đánh dấu đã đọc hoặc chưa đọc (chấm đỏ không số) */
+export async function setThreadReadState(threadId: string, kind: "read" | "unread"): Promise<void> {
+  const r = kind === "read" ? await api.markThreadRead(threadId) : await api.markThreadUnread(threadId);
+  announce({ kind, threadId }, r.unreadThreads);
+}
+
+/** "Đánh dấu tất cả đã đọc": trả số hội thoại vừa đánh dấu */
+export async function markAllThreadsRead(): Promise<number> {
+  const r = await api.markAllThreadsRead();
+  announce({ kind: "all-read" }, r.unreadThreads);
+  return r.marked;
 }
 
 const tabVisible = () => document.visibilityState === "visible";
 
 /**
  * Hội thoại đang mở: đánh dấu đã đọc lúc mở, khi có tin mới tới hội thoại này, và khi quay lại tab - chỉ khi tab đang hiện.
- * Tab đang ẩn thì để nguyên chưa đọc (số trên tab vẫn chạy).
+ * Tab đang ẩn thì để nguyên chưa đọc (số trên tab vẫn chạy). Vừa tự đánh dấu CHƯA đọc chính hội thoại đang mở thì thôi tự
+ * đánh dấu đã đọc cho tới khi đổi sang hội thoại khác rồi quay lại (khung tin dựng lại) - không thì chấm đỏ mất ngay.
  */
 export function useMarkThreadReadWhileVisible(threadId: string): void {
   const busy = useRef(false);
   const again = useRef(false);
+  const keptUnread = useRef(false);
+  useEffect(
+    () =>
+      onReadStateChange((c) => {
+        if (c.kind === "unread" && c.threadId === threadId) keptUnread.current = true;
+        else if (c.kind !== "unread" && (c.kind === "all-read" || c.threadId === threadId)) keptUnread.current = false;
+      }),
+    [threadId],
+  );
   const mark = useCallback(() => {
-    if (!tabVisible()) return;
+    if (!tabVisible() || keptUnread.current) return;
     if (busy.current) {
       again.current = true;
       return;
@@ -33,10 +62,7 @@ export function useMarkThreadReadWhileVisible(threadId: string): void {
     busy.current = true;
     api
       .markThreadRead(threadId)
-      .then((r) => {
-        setTabUnread(r.unreadThreads);
-        window.dispatchEvent(new CustomEvent(THREAD_READ, { detail: threadId }));
-      })
+      .then((r) => announce({ kind: "read", threadId }, r.unreadThreads))
       .catch(() => undefined)
       .finally(() => {
         busy.current = false;
