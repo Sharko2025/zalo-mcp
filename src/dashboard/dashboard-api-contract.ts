@@ -113,8 +113,12 @@ export type ThreadListItem = ThreadSummary & {
   /** Nhóm không có ảnh riêng: tối đa 4 thành viên đầu để ghép avatar; memberCount = tổng thành viên */
   memberAvatars: MemberAvatar[];
   memberCount: number | null;
+  /** Số tin chưa đọc trên dashboard (tối đa 99; dashboard hiện "5+" khi quá 5). Chỉ lưu trong kho, không báo "đã xem" về Zalo */
+  unreadCount: number;
 };
 export type ThreadListResponse = { threads: ThreadListItem[]; total: number };
+/** GET /api/unread: số HỘI THOẠI có tin chưa đọc - tên + icon tab trình duyệt hiện số này, như "(3) Zalo" */
+export type UnreadSummaryResponse = { unreadThreads: number };
 
 /**
  * GET /api/labels: thẻ Phân loại mình gắn trên Zalo (daemon đồng bộ cùng lượt danh sách bạn bè, chỉ đọc), để chọn nhanh hội

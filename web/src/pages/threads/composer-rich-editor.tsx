@@ -10,6 +10,8 @@ export type ComposerEditorHandle = {
   /** Đặt lại nội dung (gửi lỗi: trả chữ + định dạng về ô soạn) */
   setValue: (v: RichValue) => void;
   focus: () => void;
+  /** Đưa con trỏ vào cuối chữ (vừa điền lại chữ đang gõ dở) */
+  focusEnd: () => void;
   run: (cmd: EditorCommand) => void;
 };
 
@@ -71,6 +73,13 @@ export function ComposerRichEditor({
         emitChange();
       },
       focus: () => el.current?.focus(),
+      focusEnd: () => {
+        const n = el.current;
+        if (!n) return;
+        n.focus();
+        window.getSelection()?.selectAllChildren(n);
+        window.getSelection()?.collapseToEnd();
+      },
       run: (cmd) => {
         if (!el.current) return;
         el.current.focus();

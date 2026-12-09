@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SearchResult, ThreadListItem } from "../../archive-api-types";
 import { api, errorText } from "../../dashboard-api-client";
-import { useArchiveTimeZone } from "../../layout/dashboard-shell-context";
+import { useArchiveTimeZone, useDashboardShell } from "../../layout/dashboard-shell-context";
+import { onThreadRead } from "../../shared/thread-read-state";
 import { IconSearch } from "../../shared/dashboard-icons";
 import { EmptyState, ErrorNote, formatNumber, LoadingText } from "../../shared/ui-bits";
 import { useDebouncedValue } from "../../shared/use-debounced-value";
 import { useLoadMoreWhenVisible } from "../../shared/use-load-more-when-visible";
+import { useDraftTexts } from "./composer-draft-store";
 import { ThreadListRow } from "./thread-list-row";
 import { recentThreadOf, recentThreadOfHit, rememberRecentThread, type RecentThread } from "./recent-search-threads";
 import { SEARCH_TABS, ThreadSearchResults, type SearchTab } from "./thread-search-results";
@@ -33,6 +35,7 @@ export function ThreadListPanel({
   onOpenMessage: (threadId: string, messageId: number) => void;
 }) {
   const tz = useArchiveTimeZone();
+  const drafts = useDraftTexts(useDashboardShell().session?.account?.id ?? "");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTab] = useState<SearchTab>("all");
@@ -83,6 +86,8 @@ export function ThreadListPanel({
       setTotal(r.total);
     },
   });
+  // Vừa đọc một hội thoại: bỏ số đỏ ngay, không chờ lần tải lại
+  useEffect(() => onThreadRead((id) => setThreads((cur) => cur.map((t) => (t.threadId === id && t.unreadCount > 0 ? { ...t, unreadCount: 0 } : t)))), []);
   const closeSearch = () => {
     setQuery("");
     setSearchOpen(false);
@@ -187,7 +192,14 @@ export function ThreadListPanel({
         <ul>
           {threads.map((t) => (
             <li key={t.threadId}>
-              <ThreadListRow t={t} active={t.threadId === selectedId} timeZone={tz} onSelect={onSelect} onTogglePin={togglePin} />
+              <ThreadListRow
+                t={t}
+                active={t.threadId === selectedId}
+                timeZone={tz}
+                onSelect={onSelect}
+                onTogglePin={togglePin}
+                draft={drafts[t.threadId]?.text ?? null}
+              />
             </li>
           ))}
         </ul>

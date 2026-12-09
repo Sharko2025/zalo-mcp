@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ThreadListItem } from "../../archive-api-types";
 import { api, errorText } from "../../dashboard-api-client";
-import { useArchiveTimeZone } from "../../layout/dashboard-shell-context";
+import { useArchiveTimeZone, useDashboardShell } from "../../layout/dashboard-shell-context";
+import { onThreadRead } from "../../shared/thread-read-state";
 import { usePresentationMode } from "../../layout/presentation-mode-context";
 import { IconPlus, IconPresentation, IconSearch } from "../../shared/dashboard-icons";
 import { canSearchToAdd, MAX_ADD_SEARCH_RESULTS, MIN_ADD_SEARCH_CHARS } from "../../shared/presentation-mode-state";
@@ -11,6 +12,7 @@ import { ErrorNote, LoadingText } from "../../shared/ui-bits";
 import { useArchiveLiveChanges } from "../../shared/use-archive-live-changes";
 import { useDebouncedValue } from "../../shared/use-debounced-value";
 import { setThreadPinned, useOnThreadsChanged } from "./thread-pin-actions";
+import { useDraftTexts } from "./composer-draft-store";
 import { ThreadListRow } from "./thread-list-row";
 
 /**
@@ -20,6 +22,7 @@ import { ThreadListRow } from "./thread-list-row";
  */
 export function PresentationThreadListPanel({ selectedId, onSelect }: { selectedId?: string; onSelect: (threadId: string) => void }) {
   const tz = useArchiveTimeZone();
+  const drafts = useDraftTexts(useDashboardShell().session?.account?.id ?? "");
   const p = usePresentationMode();
   const idsKey = p.threadIds.join(",");
   const [threads, setThreads] = useState<ThreadListItem[]>([]);
@@ -53,6 +56,8 @@ export function PresentationThreadListPanel({ selectedId, onSelect }: { selected
   // Tin mới tới / ghim: tải lại lặng lẽ, thứ tự theo tin mới nhất như danh sách thường
   useArchiveLiveChanges(() => void load(true));
   useOnThreadsChanged(useCallback(() => void load(true), [load]));
+  // Vừa đọc một hội thoại: bỏ số đỏ ngay
+  useEffect(() => onThreadRead((id) => setThreads((cur) => cur.map((t) => (t.threadId === id && t.unreadCount > 0 ? { ...t, unreadCount: 0 } : t)))), []);
 
   useEffect(() => {
     if (!canSearchToAdd(q)) return setHits(null);
@@ -120,7 +125,14 @@ export function PresentationThreadListPanel({ selectedId, onSelect }: { selected
         <ul>
           {threads.map((t) => (
             <li key={t.threadId}>
-              <ThreadListRow t={t} active={t.threadId === selectedId} timeZone={tz} onSelect={onSelect} onTogglePin={togglePin} />
+              <ThreadListRow
+                t={t}
+                active={t.threadId === selectedId}
+                timeZone={tz}
+                onSelect={onSelect}
+                onTogglePin={togglePin}
+                draft={drafts[t.threadId]?.text ?? null}
+              />
             </li>
           ))}
         </ul>

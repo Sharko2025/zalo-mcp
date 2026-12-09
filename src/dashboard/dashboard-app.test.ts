@@ -224,4 +224,23 @@ describe("dashboard API", () => {
     const list = (await (await s.call("/api/threads", { cookie })).json()) as { threads: Array<{ threadId: string; pinned: boolean }> };
     assert.deepEqual(list.threads.map((t) => [t.threadId, t.pinned]), [["u-lan", true]]);
   });
+
+  it("tin chưa đọc: danh sách có unreadCount, /api/unread đếm hội thoại; đánh dấu đã đọc thì về 0; hội thoại lạ 404", async () => {
+    const s = await setup();
+    const cookie = await login(s);
+    const unread = async () => ((await (await s.call("/api/unread", { cookie })).json()) as { unreadThreads: number }).unreadThreads;
+    const counts = async () =>
+      ((await (await s.call("/api/threads", { cookie })).json()) as { threads: Array<{ threadId: string; unreadCount: number }> }).threads.map(
+        (t) => [t.threadId, t.unreadCount],
+      );
+    assert.deepEqual(await counts(), [["u-lan", 1]]);
+    assert.equal(await unread(), 1);
+
+    const read = (id: string) => s.call(`/api/threads/${id}/read`, { ...s.json({}), cookie });
+    assert.equal((await read("khong-co")).status, 404);
+    const r = await read("u-lan");
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { unreadThreads: 0 });
+    assert.deepEqual(await counts(), [["u-lan", 0]]);
+  });
 });

@@ -1,10 +1,13 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useArchiveTimeZone, useDashboardShell } from "../../layout/dashboard-shell-context";
+import { setTabPage } from "../../shared/browser-tab-indicator";
 import { threadDisplayName } from "../../shared/thread-kind-badge";
+import { useMarkThreadReadWhileVisible } from "../../shared/thread-read-state";
 import { EmptyState, ErrorNote, LoadingText } from "../../shared/ui-bits";
 import { useArchiveLiveChanges } from "../../shared/use-archive-live-changes";
 import { useLoadMoreWhenVisible } from "../../shared/use-load-more-when-visible";
 import { ChatItemList } from "./chat-item-list";
+import { loadDraftExtras, saveDraftReplyTarget } from "./composer-draft-store";
 import { ThreadStartCard } from "./thread-start-card";
 import { JumpToLatestButton } from "./jump-to-latest-button";
 import { MessageComposer } from "./message-composer";
@@ -27,12 +30,26 @@ import { useThreadMessages } from "./use-thread-messages";
 export function ThreadMessagePane({ threadId, focus, onBack }: { threadId: string; focus: MessageFocus | null; onBack: () => void }) {
   const tz = useArchiveTimeZone();
   // Nick Chỉ đọc: không có ô soạn tin (máy chủ cũng từ chối mọi lệnh gửi)
-  const readOnly = useDashboardShell().session?.account?.readOnly ?? false;
+  const account = useDashboardShell().session?.account ?? null;
+  const readOnly = account?.readOnly ?? false;
+  const accountId = account?.id ?? null;
   // Mở thẳng tại một tin (bấm kết quả tìm chung): trang đầu tải quanh tin đó thay vì trang mới nhất
   const initialFocusId = useRef(focus?.messageId).current;
   const t = useThreadMessages(threadId, initialFocusId);
   // Trả lời, Chia sẻ, Copy, Chọn nhiều tin nhắn, Xóa khỏi kho
-  const acts = useMessageActions({ readOnly, onDeleted: t.dropMessages });
+  // Tin đang trả lời dở giữ lại khi đổi hội thoại rồi quay lại (chỉ trong trang)
+  const [keptReply] = useState(() => (accountId ? loadDraftExtras(accountId, threadId).replyTarget : null));
+  const acts = useMessageActions({ readOnly, onDeleted: t.dropMessages, initialReplyTarget: keptReply });
+  useEffect(() => {
+    if (accountId) saveDraftReplyTarget(accountId, threadId, acts.replyTarget);
+  }, [accountId, threadId, acts.replyTarget]);
+  // Đang mở + tab đang hiện: đánh dấu đã đọc (chỉ trong kho). Tên tab: tên hội thoại
+  useMarkThreadReadWhileVisible(threadId);
+  const tabName = t.thread ? threadDisplayName(t.thread.name) : null;
+  useEffect(() => {
+    setTabPage(tabName);
+    return () => setTabPage(null);
+  }, [tabName]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const intent = useRef<ScrollIntent | null>(initialFocusId ? { kind: "message", id: initialFocusId } : { kind: "bottom" });
   const stickToBottom = useRef(!initialFocusId);

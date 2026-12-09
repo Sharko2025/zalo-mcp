@@ -10,8 +10,9 @@ import { archiveTotals, countBy, dailyMessageCounts, topThreadsSince } from "../
 import { groupMosaicIfNoAvatar, lastMessagePreview } from "../../storage/thread-list-extras.js";
 import { storedMediaTotals } from "../../storage/storage-browse-queries.js";
 import { setThreadPinned } from "../../storage/thread-pin-store.js";
+import { markThreadRead, threadUnreadCount, unreadThreadCount } from "../../storage/thread-read-state-store.js";
 import { getMeta } from "../../storage/thread-directory-store.js";
-import type { OverviewResponse, ThreadListResponse, ThreadMessagesResponse } from "../dashboard-api-contract.js";
+import type { OverviewResponse, ThreadListResponse, ThreadMessagesResponse, UnreadSummaryResponse } from "../dashboard-api-contract.js";
 import type { DashboardContext } from "../dashboard-context.js";
 import { toArchivedMessage } from "../dashboard-dto-mappers.js";
 
@@ -78,9 +79,13 @@ export function archiveBrowseRoutes(ctx: DashboardContext): Hono {
       ...t,
       lastMessage: lastMessagePreview(db, t.threadId, t.threadType) as ThreadListResponse["threads"][number]["lastMessage"],
       ...groupAvatarParts(t.threadType, t.threadId, t.avatarUrl),
+      unreadCount: threadUnreadCount(db, t.threadId, t.threadType),
     }));
     return c.json({ threads, total: page.total } satisfies ThreadListResponse);
   });
+
+  // Tên + icon tab trình duyệt: số hội thoại có tin chưa đọc
+  app.get("/unread", (c) => c.json({ unreadThreads: unreadThreadCount(db) } satisfies UnreadSummaryResponse));
 
   app.get("/threads/:threadId/messages", (c) => {
     const thread = findThread(db, c.req.param("threadId"));
@@ -116,6 +121,12 @@ export function archiveBrowseRoutes(ctx: DashboardContext): Hono {
       return c.json({ error: "Không có hội thoại này" }, 404);
     }
     return c.json({ pinned: body.pinned });
+  });
+
+  // Mở hội thoại lúc tab đang hiện: đánh dấu đã đọc. Chỉ lưu trong kho (không gọi Zalo) - nick Chỉ đọc vẫn dùng được
+  app.post("/threads/:threadId/read", (c) => {
+    if (!markThreadRead(db, c.req.param("threadId"), new Date().toISOString())) return c.json({ error: "Không có hội thoại này" }, 404);
+    return c.json({ unreadThreads: unreadThreadCount(db) } satisfies UnreadSummaryResponse);
   });
 
   return app;
