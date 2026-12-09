@@ -9,7 +9,7 @@ describe("dashboard: tạo mật khẩu lần đầu", () => {
   it("chưa có mật khẩu: báo cần tạo; nhập lại sai thì 400; tạo xong là đăng nhập luôn; tạo lần hai 409", async () => {
     const h = await createDashboardHarness({ passwordSet: false });
     const status = async (cookie?: string) => (await (await h.call("/api/auth/status", { cookie })).json()) as AuthStatusResponse;
-    assert.deepEqual(await status(), { passwordSet: false, loggedIn: false });
+    assert.deepEqual(await status(), { passwordSet: false, loggedIn: false, mode: "local" });
     assert.equal((await h.call("/api/auth/login", h.json({ password: "gi-cung-duoc" }))).status, 409);
     assert.equal((await h.call("/api/threads")).status, 401, "chưa có mật khẩu thì không route nào mở");
 
@@ -21,7 +21,7 @@ describe("dashboard: tạo mật khẩu lần đầu", () => {
     const ok = await h.call("/api/auth/setup", h.json({ password: "mật khẩu mới", confirm: "mật khẩu mới" }));
     assert.equal(ok.status, 200);
     const cookie = ok.headers.get("set-cookie")!.split(";")[0]!;
-    assert.deepEqual(await status(cookie), { passwordSet: true, loggedIn: true });
+    assert.deepEqual(await status(cookie), { passwordSet: true, loggedIn: true, mode: "local" });
     assert.equal((await h.call("/api/threads", { cookie })).status, 200);
 
     const again = await h.call("/api/auth/setup", h.json({ password: "chiem-quyen-123", confirm: "chiem-quyen-123" }));

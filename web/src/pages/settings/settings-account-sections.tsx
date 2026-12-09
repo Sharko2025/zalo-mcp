@@ -16,7 +16,7 @@ export function AccountSection() {
 
 /** Cài đặt > Đồng bộ và sao lưu (như "Đồng bộ tin nhắn" của Zalo PC): lịch sử cũ từ điện thoại, media từ Zalo PC trên máy */
 export function SyncSection() {
-  const { session } = useDashboardShell();
+  const { session, me } = useDashboardShell();
   const { confirm, confirmDialog } = useConfirmDialog();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -24,7 +24,8 @@ export function SyncSection() {
       {session?.account ? (
         <>
           <MobileHistorySyncCard confirm={confirm} />
-          <ZaloPcMediaImportCard confirm={confirm} />
+          {/* Lấy file từ Zalo PC trên máy: chỉ khi chạy trên máy cá nhân, server không có ổ đĩa của bạn */}
+          {me.mode === "local" && <ZaloPcMediaImportCard confirm={confirm} />}
         </>
       ) : (
         <p className="text-[14px] text-ink-soft">Chưa có nick Zalo nào. Đăng nhập ở mục Tài khoản Zalo trước.</p>

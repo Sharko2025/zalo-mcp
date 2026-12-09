@@ -1,0 +1,24 @@
+# Chạy thử MỘT container Zalo MCP ở chế độ gateway trên máy (giai đoạn 1, chưa có zalo-gateway thật).
+#   export DEV_GATEWAY_SECRET=$(openssl rand -hex 32)
+#   docker compose -f docker-compose.dev.yml up --build -d --force-recreate   (sửa code xong: chạy lại lệnh này)
+#   pnpm dev:gateway-proxy        # giả gateway: http://127.0.0.1:3300 -> container, ký email dev
+# Dashboard: http://127.0.0.1:3300  ·  MCP (token, không cần gateway): http://127.0.0.1:3211/mcp
+# Chỉ mở trên 127.0.0.1. Dữ liệu ở ./data-dev (git bỏ qua).
+services:
+  zmcp-dev:
+    build: .
+    image: zalo-mcp:dev
+    container_name: zmcp-dev
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      DEPLOY_MODE: gateway
+      GATEWAY_OWNER_EMAIL: dev@pebsteel.com
+      GATEWAY_SHARED_SECRET: ${DEV_GATEWAY_SECRET:?đặt DEV_GATEWAY_SECRET=$(openssl rand -hex 32) trước}
+      MCP_INSTANCE_ID: dev
+      DASHBOARD_ALLOWED_HOSTS: 127.0.0.1:3211,localhost:3211
+      PUBLIC_URL: http://127.0.0.1:3211
+    ports:
+      - "127.0.0.1:3211:3210"
+    volumes:
+      - ./data-dev:/app/data

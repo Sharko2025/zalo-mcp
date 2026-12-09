@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { SettingsSection } from "../../layout/dashboard-shell-context";
-import { IconDatabase, IconLock, IconRefresh, IconSend } from "../../shared/action-and-media-icons";
+import { IconDatabase, IconLock, IconPlug, IconRefresh, IconSend } from "../../shared/action-and-media-icons";
 import { useChotNen } from "../../shared/backdrop-close-guard";
 import { IconClose, IconSun, IconUsers, type IconFn } from "../../shared/dashboard-icons";
 import { AccountSection, SyncSection } from "./settings-account-sections";
 import { AppearanceSection } from "./settings-appearance-section";
+import { McpConnectionSection } from "./settings-mcp-section";
 import { KillSwitchSection, SendSection } from "./settings-send-sections";
 import { SettingsViewContext, type SettingsView, type SettingsViewValue } from "./settings-view-context";
 import { StorageFileGridSection } from "./storage/storage-file-grid-section";
@@ -17,6 +18,7 @@ const MENU: Array<{ section: SettingsSection; label: string; icon: IconFn }> = [
   { section: "account", label: "Tài khoản Zalo", icon: IconUsers },
   { section: "send", label: "Gửi tin và giới hạn", icon: IconSend },
   { section: "kill-switch", label: "Khóa khẩn cấp", icon: IconLock },
+  { section: "mcp", label: "Kết nối AI (MCP)", icon: IconPlug },
   { section: "sync", label: "Đồng bộ và sao lưu", icon: IconRefresh },
   { section: "data", label: "Quản lý dữ liệu", icon: IconDatabase },
   { section: "appearance", label: "Giao diện", icon: IconSun },
@@ -91,6 +93,7 @@ function SectionBody({ view }: { view: SettingsView }) {
   if (view.section === "sync") return <SyncSection />;
   if (view.section === "send") return <SendSection />;
   if (view.section === "kill-switch") return <KillSwitchSection />;
+  if (view.section === "mcp") return <McpConnectionSection />;
   if (view.section === "appearance") return <AppearanceSection />;
   if (view.page === "threads") return <StorageThreadListSection />;
   if (view.page === "files") return <StorageFileGridSection />;

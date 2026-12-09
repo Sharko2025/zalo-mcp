@@ -9,10 +9,54 @@
 // POST /api/auth/login   body LoginRequest  -> 200 MeResponse (đặt cookie) | 401 sai | 409 chưa tạo | 429 sai quá nhiều lần
 // POST /api/auth/logout  body {}            -> 200 { ok: true } (xóa cookie)
 // GET  /api/auth/me                         -> 200 MeResponse | 401
-export type AuthStatusResponse = { passwordSet: boolean; loggedIn: boolean };
+// DEPLOY_MODE=gateway: không có mật khẩu (gateway đã đăng nhập Google) - status luôn loggedIn, setup / login / logout 404;
+// đăng xuất là /auth/logout của gateway.
+export type DeployMode = "local" | "gateway";
+export type AuthStatusResponse = { passwordSet: boolean; loggedIn: boolean; mode: DeployMode };
 export type SetupRequest = { password: string; confirm: string };
 export type LoginRequest = { password: string };
-export type MeResponse = { ok: true; timeZone: string; version: string };
+export type MeResponse = {
+  ok: true;
+  timeZone: string;
+  version: string;
+  mode: DeployMode;
+  /** Email Google của chủ container (chế độ gateway); null khi chạy trên máy cá nhân */
+  userEmail: string | null;
+};
+
+// ---------- Kết nối AI (MCP qua HTTPS) ----------
+// GET  /api/mcp/info                          -> McpInfoResponse
+// GET  /api/mcp/tokens                        -> McpTokensResponse (token đang dùng, không có giá trị token)
+// POST /api/mcp/tokens  body McpCreateTokenRequest -> 200 McpCreateTokenResponse (token trả về MỘT lần) | 400
+// POST /api/mcp/tokens/:id/revoke  body {}    -> 200 { ok: true } | 404
+// GET  /api/mcp/calls                         -> McpCallsResponse (nhật ký gọi gần nhất, không có nội dung)
+export type McpTokenItem = {
+  id: number;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+};
+export type McpInfoResponse = {
+  /** Địa chỉ MCP để dán vào Claude / Gemini (vd https://zalo-mcp.dev.pebsteel.com/mcp) */
+  url: string;
+  /** Nick đang dùng ở chế độ Chỉ đọc (AI chỉ đọc được); null khi chưa có nick */
+  readOnly: boolean | null;
+  lifetimesDays: number[];
+};
+export type McpTokensResponse = { tokens: McpTokenItem[] };
+export type McpCreateTokenRequest = { name: string; days: number };
+export type McpCreateTokenResponse = { token: string; item: McpTokenItem };
+export type McpCallItem = {
+  at: string;
+  tokenName: string | null;
+  method: string;
+  tool: string | null;
+  outcome: "ok" | "tool_error" | "unauthorized" | "rate_limited" | "blocked" | "error";
+  ip: string | null;
+};
+export type McpCallsResponse = { calls: McpCallItem[] };
 
 // ---------- Nick Zalo ----------
 // GET  /api/accounts                        -> AccountsResponse

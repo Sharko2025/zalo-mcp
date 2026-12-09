@@ -8,6 +8,7 @@ import { accountPaths, type AccountPaths } from "../config/account-paths.js";
 import { parseEnv } from "../config/env-schema.js";
 import { UnknownAccountError } from "../daemon/zalo-account-manager.js";
 import { LoginCooldownError } from "../daemon/zalo-login-cooldown.js";
+import { openInstanceDb } from "../mcp/http/mcp-token-store.js";
 import { openArchiveDatabase } from "../storage/open-archive-database.js";
 import type { FolderPicker } from "../shared/windows-folder-picker-dialog.js";
 import { createDashboardApp } from "./create-dashboard-app.js";
@@ -20,9 +21,11 @@ import { dashboardPasswordFile } from "./dashboard-password-store.js";
 export const TEST_HOST = "127.0.0.1:3210";
 export const TEST_PASSWORD = "mat-khau-dai";
 
-export async function createDashboardHarness(opts: { passwordSet?: boolean; accountIds?: string[]; pickFolder?: FolderPicker } = {}) {
+export async function createDashboardHarness(
+  opts: { passwordSet?: boolean; accountIds?: string[]; pickFolder?: FolderPicker; env?: Record<string, string> } = {},
+) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "zam-dash-"));
-  const env = parseEnv({ DATA_DIR: dataDir });
+  const env = parseEnv({ DATA_DIR: dataDir, ...opts.env });
   const auth = createDashboardAuth({ passwordFile: dashboardPasswordFile(dataDir), sessionSecretHex: crypto.randomBytes(32).toString("hex") });
   if (opts.passwordSet ?? true) await auth.setupPassword(TEST_PASSWORD);
 
@@ -74,8 +77,23 @@ export async function createDashboardHarness(opts: { passwordSet?: boolean; acco
     },
   };
 
+  // MCP qua HTTP: kho token trong bộ nhớ, tool theo nick đang dùng (đổi nick thì tool theo nick mới)
+  const instanceDb = openInstanceDb(":memory:");
+  const toolContext = {
+    env,
+    mediaRoot: path.join(dataDir, "media"),
+    get accountId() {
+      return state.activeId ?? "none";
+    },
+    get db() {
+      return nicks.get(state.activeId ?? "")!.db;
+    },
+    get readOnly() {
+      return state.activeId ? state.readOnly.has(state.activeId) : true;
+    },
+  };
   const app = createDashboardApp(
-    { env, auth, accounts, version: "0.0.0" },
+    { env, auth, accounts, version: "0.0.0", mcp: { instanceDb, toolContext } },
     { webDistDir: path.join(dataDir, "no-dist"), allowedHosts: [TEST_HOST], pickFolder: opts.pickFolder },
   );
   const call = (url: string, init: RequestInit & { cookie?: string; host?: string } = {}) =>
@@ -90,5 +108,5 @@ export async function createDashboardHarness(opts: { passwordSet?: boolean; acco
     return res.headers.get("set-cookie")!.split(";")[0]!;
   };
   const nick = (id: string) => nicks.get(id)!;
-  return { dataDir, state, call, json, login, nick };
+  return { dataDir, state, call, json, login, nick, instanceDb };
 }

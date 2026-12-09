@@ -12,7 +12,21 @@ import { LoginAttemptLimiter } from "../login-attempt-limiter.js";
 export function dashboardPasswordRoutes(ctx: DashboardAppContext): Hono {
   const app = new Hono();
   const limiter = new LoginAttemptLimiter({ maxFailures: 5, windowMs: 10 * 60_000, lockMs: 60_000 });
-  const me = (): MeResponse => ({ ok: true, timeZone: ctx.env.ARCHIVE_TIMEZONE, version: ctx.version });
+  const gateway = ctx.env.DEPLOY_MODE === "gateway";
+  const me = (): MeResponse => ({
+    ok: true,
+    timeZone: ctx.env.ARCHIVE_TIMEZONE,
+    version: ctx.version,
+    mode: ctx.env.DEPLOY_MODE,
+    userEmail: gateway ? (ctx.env.GATEWAY_OWNER_EMAIL ?? null) : null,
+  });
+  // Chế độ gateway: đã qua đăng nhập Google ở gateway (middleware đã kiểm header ký) - không có mật khẩu
+  if (gateway) {
+    app.get("/auth/status", (c) => c.json({ passwordSet: true, loggedIn: true, mode: "gateway" } satisfies AuthStatusResponse));
+    app.get("/auth/me", (c) => c.json(me()));
+    app.all("/auth/*", (c) => c.json({ error: "Không dùng mật khẩu ở chế độ gateway" }, 404));
+    return app;
+  }
   const startSession = (c: Context) =>
     setCookie(c, SESSION_COOKIE, ctx.auth.createToken(), {
       httpOnly: true,
@@ -25,6 +39,7 @@ export function dashboardPasswordRoutes(ctx: DashboardAppContext): Hono {
     c.json({
       passwordSet: ctx.auth.isPasswordSet(),
       loggedIn: ctx.auth.verifyToken(getCookie(c, SESSION_COOKIE)),
+      mode: "local",
     } satisfies AuthStatusResponse),
   );
 

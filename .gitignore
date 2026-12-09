@@ -25,3 +25,6 @@ plans/
 # Chrome riêng cho chrome-devtools-mcp: file chạy + cấu hình MCP theo máy này
 chrome-mcp/
 .mcp.json
+
+# Dữ liệu của container chạy thử (docker-compose.dev.yml)
+data-dev/
