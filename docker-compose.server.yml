@@ -48,6 +48,12 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks: [zalo-mcp-net]   # KHÔNG mở cổng nào: chỉ gateway gọi được
     mem_limit: 192m
+    # Mọi route của provisioner đòi khóa: trả lời (401) là còn sống
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3170/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
 networks:
