@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { mcpHttpRoute } from "../mcp/http/mcp-http-route.js";
+import { requireGatewayIdentity } from "./gateway-identity.js";
+import { mcpTokenRoutes } from "./routes/mcp-token-routes.js";
 import type { DashboardAppContext, DashboardContext } from "./dashboard-context.js";
 import { hostGuard, requireJsonBody, requireSession } from "./dashboard-security-middleware.js";
 import { accountAndSessionRoutes } from "./routes/account-and-session-routes.js";
@@ -37,7 +40,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** Route đọc kho / gửi / cài đặt / media của MỘT nick, dựng trên DB của nick đó */
-function accountScopedApi(ctx: DashboardContext): Hono {
+function accountScopedApi(ctx: DashboardContext, opts: { localOnlyRoutes: boolean }): Hono {
   const api = new Hono().basePath("/api");
   api.route("/", archiveBrowseRoutes(ctx));
   api.route("/", messageSearchRoutes(ctx));
@@ -51,7 +54,8 @@ function accountScopedApi(ctx: DashboardContext): Hono {
   api.route("/", threadSharedMediaRoute(ctx));
   api.route("/", archiveLiveEventsRoute(ctx));
   api.route("/", attachmentRetryRoute(ctx));
-  api.route("/", zaloPcMediaRoutes(ctx));
+  // Lấy file từ Zalo PC trên máy + hộp chọn thư mục Windows: chỉ có nghĩa khi chạy trên máy cá nhân
+  if (opts.localOnlyRoutes) api.route("/", zaloPcMediaRoutes(ctx));
   api.route("/", pollDetailRoute(ctx));
   api.route("/", zaloLabelRoute(ctx));
   // Route /api lạ phải 404 JSON, không rơi xuống trang SPA bên dưới
@@ -68,20 +72,69 @@ function accountScopedApi(ctx: DashboardContext): Hono {
  */
 export function createDashboardApp(
   ctx: DashboardAppContext,
-  opts: { webDistDir: string; allowedHosts: string[]; log?: Logger; pickFolder?: FolderPicker },
+  opts: {
+    webDistDir: string;
+    allowedHosts: string[];
+    log?: Logger;
+    pickFolder?: FolderPicker;
+    /** IP người gọi (nhật ký + chặn dò token ở /mcp); gateway chuyển IP thật qua header x-real-ip */
+    clientIp?: (c: Context) => string | null;
+  },
 ): Hono {
   const app = new Hono();
-  app.use("*", hostGuard(opts.allowedHosts));
+  const { env } = ctx;
+  const gateway = env.DEPLOY_MODE === "gateway";
+  app.use("*", hostGuard([...opts.allowedHosts, ...env.DASHBOARD_ALLOWED_HOSTS]));
   app.use("*", async (c, next) => {
     await next();
     c.header("x-frame-options", "DENY");
     c.header("referrer-policy", "no-referrer");
   });
+  // Docker / gateway hỏi container còn sống: không cần đăng nhập, không lộ gì ngoài phiên bản
+  app.get("/healthz", (c) => c.json({ ok: true, version: ctx.version, mode: env.DEPLOY_MODE }));
+  // Chế độ gateway: mọi thứ (trừ /healthz và /mcp - có token riêng) phải đi qua gateway với email chủ container đã ký
+  if (gateway) {
+    app.use(
+      "*",
+      requireGatewayIdentity({
+        secretHex: env.GATEWAY_SHARED_SECRET ?? "",
+        ownerEmail: env.GATEWAY_OWNER_EMAIL ?? "",
+        skip: (p) => p === "/healthz" || p === "/mcp",
+      }),
+    );
+  }
+  if (ctx.mcp) {
+    app.route(
+      "/",
+      mcpHttpRoute({
+        instanceDb: ctx.mcp.instanceDb,
+        instanceId: env.MCP_INSTANCE_ID,
+        toolContext: ctx.mcp.toolContext,
+        callsPerMinute: env.MCP_CALLS_PER_MINUTE,
+        clientIp: opts.clientIp ?? (() => null),
+        log: opts.log,
+      }),
+    );
+  }
 
   const api = new Hono();
   api.use("*", requireJsonBody);
-  api.use("*", requireSession(ctx.auth));
+  if (!gateway) api.use("*", requireSession(ctx.auth));
   api.route("/", dashboardPasswordRoutes(ctx));
+  if (ctx.mcp) {
+    api.route(
+      "/",
+      mcpTokenRoutes({
+        instanceDb: ctx.mcp.instanceDb,
+        instanceId: env.MCP_INSTANCE_ID,
+        mcpUrl: env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/+$/, "")}/mcp` : `http://127.0.0.1:${env.DASHBOARD_PORT}/mcp`,
+        activeReadOnly: () => {
+          const a = ctx.accounts.active();
+          return a ? ctx.accounts.isReadOnly(a.account.id) : null;
+        },
+      }),
+    );
+  }
   api.route("/", accountAndSessionRoutes(ctx));
   api.route("/", mobileSyncRoutes(ctx));
   const perAccount = new Map<string, Hono>();
@@ -100,7 +153,7 @@ export function createDashboardApp(
         readOnly: () => ctx.accounts.isReadOnly(id),
         log: opts.log,
         pickFolder: opts.pickFolder,
-      });
+      }, { localOnlyRoutes: !gateway });
       perAccount.set(active.account.id, scoped);
     }
     return scoped.fetch(c.req.raw);

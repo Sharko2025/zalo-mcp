@@ -159,6 +159,28 @@ Claude gửi ngay khi được bảo, không hỏi lại (người dùng chọn)
 chạy và đã đăng nhập: MCP ghi vào hàng đợi, daemon là nơi duy nhất gọi Zalo. MCP luôn theo nick
 đang dùng trên dashboard, đổi nick không cần khởi động lại.
 
+### MCP qua HTTPS bằng token (Claude.ai, Claude Desktop, Claude Code, Gemini CLI, Antigravity)
+
+Daemon mở thêm `/mcp` (Streamable HTTP, cùng bộ tool ở trên). Vào **Cài đặt > Kết nối AI (MCP)**: đặt tên, chọn hạn dùng
+(30 / 90 / 180 ngày / 1 năm), bấm **Tạo token** - token chỉ hiện MỘT lần, kèm đoạn cấu hình chép sẵn cho Claude Code,
+Claude.ai / Claude Desktop (Custom connector, header `Authorization: Bearer <token>`), Gemini CLI (`httpUrl`) và Antigravity
+(`serverUrl`). Gửi được hay không theo nick (Chỉ đọc / Mở gửi tin), không có quyền riêng trên token. Thu hồi bất kỳ lúc nào;
+nhật ký ghi lúc, token, tool, kết quả, IP (không ghi nội dung). Token sai 3 lần liền thì IP bị chặn 10 phút; mỗi token tối đa
+`MCP_CALLS_PER_MINUTE` lần mỗi phút. Ra ngoài máy thì luôn đặt sau HTTPS (nginx + Let's Encrypt).
+
+### Chạy trên server chung (DEPLOY_MODE=gateway)
+
+Mỗi người một container (`Dockerfile`), đứng sau `zalo-gateway` (đăng nhập Google). Container không có mật khẩu: chỉ nhận yêu
+cầu kèm email do gateway ký bằng `GATEWAY_SHARED_SECRET` (mỗi container một khóa), email phải là `GATEWAY_OWNER_EMAIL`;
+`/healthz` và `/mcp` (token) không cần. Lấy file từ Zalo PC bị tắt. Chạy thử trên máy:
+
+```bash
+export DEV_GATEWAY_SECRET=$(openssl rand -hex 32)
+DATA_DIR=./data-dev pnpm seed-demo                 # kho demo, không đụng data/ thật
+docker compose -f docker-compose.dev.yml up --build -d --force-recreate
+pnpm dev:gateway-proxy                             # gateway giả: http://127.0.0.1:3300
+```
+
 ## Giới hạn gửi (sửa trên dashboard -> Cài đặt)
 
 - **Tin lẻ** (gửi cho một người): không trần, không khung giờ, chỉ cách tin trước tối thiểu 3 giây.

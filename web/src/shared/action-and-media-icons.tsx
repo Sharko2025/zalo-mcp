@@ -86,6 +86,15 @@ export const IconPaperclip = (p: IconProps) => (
   </svg>
 );
 
+/** Phích cắm: Kết nối AI (MCP) */
+export const IconPlug = (p: IconProps) => (
+  <svg {...iconBase(p)}>
+    <path d="M9 2v5M15 2v5" />
+    <path d="M6 7h12v4a6 6 0 0 1-12 0V7Z" />
+    <path d="M12 17v5" />
+  </svg>
+);
+
 export const IconLink = (p: IconProps) => (
   <svg {...iconBase(p)}>
     <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />

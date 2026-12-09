@@ -67,9 +67,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }, [checkAuth]);
 
   const logout = useCallback(async () => {
+    // Chế độ gateway: đăng xuất Google ở gateway (không có mật khẩu dashboard)
+    if (me?.mode === "gateway") {
+      window.location.assign("/auth/logout");
+      return;
+    }
     await api.logout().catch(() => undefined);
     navigate("/login", { replace: true });
-  }, [navigate]);
+  }, [navigate, me?.mode]);
 
   const ctx = useMemo<DashboardShellValue | null>(
     () => (me ? { me, session, killSwitch, applySession, applyKillSwitch, openSettings } : null),

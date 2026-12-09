@@ -19,7 +19,7 @@ export function SidebarSettingsMenu({ variant, onLogout, children }: { variant: 
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<"data" | "theme" | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const { openSettings } = useDashboardShell();
+  const { openSettings, me } = useDashboardShell();
   const { choice, choose } = useTheme();
 
   useEffect(() => {
@@ -65,6 +65,12 @@ export function SidebarSettingsMenu({ variant, onLogout, children }: { variant: 
             variant === "rail" ? "bottom-0 left-full ml-2" : "bottom-full right-1 mb-2"
           }`}
         >
+          {/* Chế độ gateway: email Google đang đăng nhập (Đăng xuất bên dưới là đăng xuất Google) */}
+          {me.userEmail && (
+            <div className="mx-3 mb-1 truncate border-b border-line px-1 pb-2 pt-1 text-[12.5px] text-ink-soft" title={me.userEmail}>
+              {me.userEmail}
+            </div>
+          )}
           <Item icon={<IconUsers size={19} />} onClick={run(() => openSettings("account"))}>
             Thông tin tài khoản
           </Item>

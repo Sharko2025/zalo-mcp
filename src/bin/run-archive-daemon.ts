@@ -12,6 +12,8 @@ import { ZaloAccountManager } from "../daemon/zalo-account-manager.js";
 import { createDashboardAuth } from "../dashboard/dashboard-auth.js";
 import { dashboardPasswordFile } from "../dashboard/dashboard-password-store.js";
 import { startDashboardServer } from "../dashboard/start-dashboard-server.js";
+import { createActiveAccountToolContext } from "../mcp/active-account-tool-context.js";
+import { openInstanceDb } from "../mcp/http/mcp-token-store.js";
 import { createLogger } from "../shared/logger.js";
 import { acquireSingleInstanceLock } from "../shared/single-instance-lock.js";
 
@@ -37,8 +39,11 @@ const accounts = new ZaloAccountManager({
   openDb: (file, id) => openAccountDatabaseForDaemon(file, env, log.child({ account: id })),
 });
 const auth = createDashboardAuth({ passwordFile: dashboardPasswordFile(dataDir), sessionSecretHex: secrets.sessionSecretHex });
-const closeDashboard = startDashboardServer({ env, auth, accounts, version }, log.child({ part: "dashboard" }));
-if (!auth.isPasswordSet()) log.info("Chưa có mật khẩu dashboard - mở dashboard để tạo mật khẩu lần đầu");
+// MCP qua HTTP(S) (/mcp): token lưu ở data/instance.db; tool theo nick đang dùng như MCP stdio
+const mcp = { instanceDb: openInstanceDb(path.join(dataDir, "instance.db")), toolContext: createActiveAccountToolContext(env, dataDir) };
+const closeDashboard = startDashboardServer({ env, auth, accounts, version, mcp }, log.child({ part: "dashboard" }));
+if (env.DEPLOY_MODE === "gateway") log.info({ owner: env.GATEWAY_OWNER_EMAIL }, "Chế độ gateway: đăng nhập qua Google ở gateway, không dùng mật khẩu");
+else if (!auth.isPasswordSet()) log.info("Chưa có mật khẩu dashboard - mở dashboard để tạo mật khẩu lần đầu");
 
 let shuttingDown = false;
 const shutdown = (code: number, reason: string) => {
@@ -47,6 +52,8 @@ const shutdown = (code: number, reason: string) => {
   log.info({ reason }, "Đang dừng daemon");
   accounts.shutdown();
   closeDashboard();
+  mcp.toolContext.close();
+  mcp.instanceDb.close();
   releaseLock();
   // Cho pino kịp ghi nốt log ra file
   setTimeout(() => process.exit(code), 300);

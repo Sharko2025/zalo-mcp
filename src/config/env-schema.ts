@@ -121,6 +121,28 @@ export const envSchema = z
     DASHBOARD_PORT: int(3210, 1, 65535),
     // Dashboard tự cập nhật (SSE): khi có tab đang mở, dò kho tìm tin / cảm xúc / file mới mỗi chừng này ms
     DASHBOARD_LIVE_CHECK_MS: int(1000, 200, 60_000),
+    /** Host thêm được phép (cách nhau dấu phẩy), vd tên container mà gateway gọi tới: "zmcp-u3:3210" */
+    DASHBOARD_ALLOWED_HOSTS: z
+      .string()
+      .default("")
+      .transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
+
+    // Cách chạy. local (mặc định): trên máy của một người, đăng nhập dashboard bằng mật khẩu (như repo gốc).
+    // gateway: một container của một người trên server chung, đứng sau zalo-gateway (đăng nhập Google). Không có mật khẩu:
+    // chỉ nhận yêu cầu kèm email do gateway ký bằng GATEWAY_SHARED_SECRET, và email đó phải là GATEWAY_OWNER_EMAIL.
+    DEPLOY_MODE: z.enum(["local", "gateway"]).default("local"),
+    GATEWAY_OWNER_EMAIL: z.string().trim().toLowerCase().email().optional(),
+    /** Khóa ký chung với gateway, hex >= 32 byte; mỗi container một khóa riêng */
+    GATEWAY_SHARED_SECRET: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64,}$/, "phải là chuỗi hex >= 64 ký tự (32 byte)")
+      .optional(),
+    /** Mã người dùng trong token MCP (zmcp_<mã>_...): gateway dựa vào đây chuyển /mcp tới đúng container */
+    MCP_INSTANCE_ID: z.string().regex(/^[a-z0-9]{1,16}$/, "chữ thường / số, tối đa 16 ký tự").default("local"),
+    /** Địa chỉ ngoài của app (vd https://zalo-mcp.dev.pebsteel.com): mục Kết nối AI hiện <PUBLIC_URL>/mcp */
+    PUBLIC_URL: z.string().url().optional(),
+    /** Trần số lần gọi /mcp mỗi phút của MỘT token */
+    MCP_CALLS_PER_MINUTE: int(60, 1, 6000),
   })
   .refine((e) => e.SEND_BATCH_MIN_GAP_SECONDS <= e.SEND_BATCH_MAX_GAP_SECONDS, {
     message: "SEND_BATCH_MIN_GAP_SECONDS phải <= SEND_BATCH_MAX_GAP_SECONDS",
@@ -141,6 +163,10 @@ export const envSchema = z
   .refine((e) => e.MEDIA_RENEW_MIN_GAP_SECONDS <= e.MEDIA_RENEW_MAX_GAP_SECONDS, {
     message: "MEDIA_RENEW_MIN_GAP_SECONDS phải <= MEDIA_RENEW_MAX_GAP_SECONDS",
     path: ["MEDIA_RENEW_MIN_GAP_SECONDS"],
+  })
+  .refine((e) => e.DEPLOY_MODE !== "gateway" || (e.GATEWAY_OWNER_EMAIL && e.GATEWAY_SHARED_SECRET), {
+    message: "DEPLOY_MODE=gateway cần GATEWAY_OWNER_EMAIL và GATEWAY_SHARED_SECRET",
+    path: ["DEPLOY_MODE"],
   });
 
 export type AppEnv = z.infer<typeof envSchema>;

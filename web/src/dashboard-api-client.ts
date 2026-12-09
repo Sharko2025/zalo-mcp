@@ -43,6 +43,10 @@ import type {
   ThreadSharedMediaResponse,
   UnreadSummaryResponse,
   MarkAllReadResponse,
+  McpCallsResponse,
+  McpCreateTokenResponse,
+  McpInfoResponse,
+  McpTokensResponse,
 } from "./archive-api-types";
 
 export class ApiError extends Error {
@@ -146,6 +150,12 @@ export const api = {
   markThreadUnread: (threadId: string) => post<UnreadSummaryResponse>(`/api/threads/${enc(threadId)}/unread`),
   /** Đánh dấu tất cả hội thoại là đã đọc */
   markAllThreadsRead: () => post<MarkAllReadResponse>("/api/threads/read-all"),
+  // Kết nối AI (MCP qua HTTPS)
+  mcpInfo: () => request<McpInfoResponse>("/api/mcp/info"),
+  mcpTokens: () => request<McpTokensResponse>("/api/mcp/tokens"),
+  mcpCreateToken: (name: string, days: number) => post<McpCreateTokenResponse>("/api/mcp/tokens", { name, days }),
+  mcpRevokeToken: (id: number) => post<{ ok: true }>(`/api/mcp/tokens/${id}/revoke`),
+  mcpCalls: () => request<McpCallsResponse>("/api/mcp/calls"),
   threadShared: (threadId: string, p: { kind: "visual" | "file"; limit: number; offset: number }) =>
     request<ThreadSharedMediaResponse>(withQuery(`/api/threads/${enc(threadId)}/shared`, p)),
   threadLinks: (threadId: string, p: { limit: number; offset: number }) =>
