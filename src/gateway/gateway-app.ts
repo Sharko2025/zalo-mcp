@@ -105,6 +105,16 @@ export function createGatewayApp(d: GatewayDeps): Hono {
     return forward(c, user, { keepAuthorization: true });
   });
 
+  // ---------- /.well-known: công khai (ứng dụng AI hỏi từ máy chủ của họ), không giới hạn IP ----------
+  // Mô tả máy chủ MCP (RFC 9728): chỉ tên hiển thị + token gửi qua header. Không có authorization_servers: không phải OAuth
+  app.get("/.well-known/oauth-protected-resource/mcp", (c) => resourceMetadata(c));
+  app.get("/.well-known/oauth-protected-resource", (c) => resourceMetadata(c));
+  app.get("/.well-known/*", (c) => c.json({ error: "Không có" }, 404));
+  function resourceMetadata(c: Context) {
+    if (!env.MCP_RESOURCE_METADATA) return c.json({ error: "Không có" }, 404);
+    return c.json({ resource: `${env.PUBLIC_URL}/mcp`, resource_name: env.MCP_RESOURCE_NAME, bearer_methods_supported: ["header"] });
+  }
+
   // ---------- Chỉ IP văn phòng từ đây trở xuống ----------
   const blockedSeen = new Map<string, number>();
   app.use("*", async (c, next) => {
