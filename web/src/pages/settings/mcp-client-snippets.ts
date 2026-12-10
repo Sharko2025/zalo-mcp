@@ -13,8 +13,9 @@ export const MCP_CLIENTS: Array<{ id: McpClientId; label: string; hint: string }
       "1. Mở Settings › Plugins.\n" +
       "2. Lần đầu chưa thấy nút Add: bấm Browse plugins (cuối danh sách) để mở trang Plugins. Từ lần sau nút Add có sẵn.\n" +
       "3. Trên trang Plugins: Add ▾ › Add custom connector.\n" +
-      "4. Điền Name và URL như dưới; ở phần Request headers thêm header Authorization với giá trị Bearer + token.\n" +
-      "5. Bấm Add, rồi Connect.",
+      "4. Dán Server URL như dưới, bấm Continue.\n" +
+      "5. Sửa Name thành Pebsteel Zalo MCP; Sign-in method để API key; dán token vào ô API key; Send as giữ Authorization: Bearer.\n" +
+      "6. Bấm Add. Thấy Connected là xong.",
   },
   { id: "claude-code", label: "Claude Code", hint: "Chạy một lần trong terminal:" },
   { id: "gemini-cli", label: "Gemini CLI", hint: "Thêm vào ~/.gemini/settings.json:" },
@@ -31,7 +32,7 @@ export function mcpClientSnippet(client: McpClientId, url: string, token: string
     case "claude-code":
       return `claude mcp add --transport http ${SERVER_NAME} ${url} \\\n  --header "Authorization: Bearer ${t}"`;
     case "claude-ai":
-      return `Name:   Pebsteel Zalo MCP\nURL:    ${url}\nHeader: Authorization = Bearer ${t}`;
+      return `Server URL: ${url}\nName:       Pebsteel Zalo MCP\nAPI key:    ${t}`;
     case "gemini-cli":
       return json("httpUrl");
     case "antigravity":
