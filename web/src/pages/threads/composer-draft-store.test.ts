@@ -24,6 +24,14 @@ describe("chữ đang gõ dở theo hội thoại", () => {
     assert.ok((m as Record<string, unknown>)[`t${MAX_DRAFTS}`]);
   });
 
+  it("giữ khối nhắc tên (@) qua lần lưu / đọc lại; mục nhắc tên hỏng thì bỏ", () => {
+    const mentions = [{ userId: "701", text: "@Quân", start: 5 }];
+    const m = withDraft({}, "g1", { text: "Chào @Quân", styles: [], mentions }, 1);
+    assert.deepEqual(m.g1, { text: "Chào @Quân", styles: [], mentions, at: 1 });
+    const raw = JSON.stringify({ g1: { ...m.g1, mentions: [...mentions, { userId: 7 }] } });
+    assert.deepEqual(parseDrafts(raw).g1?.mentions, mentions);
+  });
+
   it("đọc bản lưu: bỏ mục hỏng, chuỗi hỏng thì rỗng", () => {
     assert.deepEqual(parseDrafts(null), {});
     assert.deepEqual(parseDrafts("{hỏng"), {});

@@ -11,7 +11,12 @@ import type { PendingAttachment } from "./use-composer-attachments";
  * Gửi ngay / hẹn giờ / Lưu nháp thành công thì ô soạn trống, bản đang gõ tự xóa theo.
  */
 
-export type StoredDraft = { text: string; styles: RichValue["styles"]; at: number };
+export type StoredDraft = { text: string; styles: RichValue["styles"]; mentions?: RichValue["mentions"]; at: number };
+
+const isMention = (m: unknown) => {
+  const x = m as { userId?: unknown; text?: unknown; start?: unknown } | null;
+  return !!x && typeof x.userId === "string" && typeof x.text === "string" && typeof x.start === "number";
+};
 export type DraftMap = Record<string, StoredDraft>;
 
 /** Giữ tối đa chừng này hội thoại có chữ gõ dở; quá thì bỏ bản cũ nhất */
@@ -28,7 +33,8 @@ export function parseDrafts(raw: string | null): DraftMap {
     for (const [id, d] of Object.entries(v as Record<string, unknown>)) {
       const x = d as Partial<StoredDraft> | null;
       if (x && typeof x.text === "string" && x.text !== "" && Array.isArray(x.styles) && typeof x.at === "number") {
-        out[id] = { text: x.text, styles: x.styles, at: x.at };
+        const mentions = Array.isArray(x.mentions) ? x.mentions.filter(isMention) : [];
+        out[id] = mentions.length > 0 ? { text: x.text, styles: x.styles, mentions, at: x.at } : { text: x.text, styles: x.styles, at: x.at };
       }
     }
     return out;
@@ -41,7 +47,7 @@ export function parseDrafts(raw: string | null): DraftMap {
 export function withDraft(map: DraftMap, threadId: string, value: RichValue, now: number): DraftMap {
   const next = { ...map };
   if (!value.text.trim()) delete next[threadId];
-  else next[threadId] = { text: value.text, styles: value.styles, at: now };
+  else next[threadId] = value.mentions?.length ? { text: value.text, styles: value.styles, mentions: value.mentions, at: now } : { text: value.text, styles: value.styles, at: now };
   const ids = Object.keys(next);
   if (ids.length > MAX_DRAFTS) {
     ids.sort((a, b) => next[a]!.at - next[b]!.at);
@@ -86,7 +92,8 @@ function draftsOf(account: string): DraftMap {
 
 export function loadDraft(account: string, threadId: string): RichValue | null {
   const d = draftsOf(account)[threadId];
-  return d ? { text: d.text, styles: d.styles } : null;
+  if (!d) return null;
+  return d.mentions?.length ? { text: d.text, styles: d.styles, mentions: d.mentions } : { text: d.text, styles: d.styles };
 }
 
 /**

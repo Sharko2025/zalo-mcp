@@ -7,6 +7,7 @@ import { createSilentLogger } from "../shared/logger.js";
 import { sampleMessage } from "../storage/archive-store-test-helpers.js";
 import { markAttachmentDone } from "../storage/attachment-queue-store.js";
 import { upsertMessage } from "../storage/message-write-store.js";
+import { getOutboxItem } from "../storage/outbox-store.js";
 import { getKillSwitch } from "../storage/send-control-store.js";
 import { createDashboardHarness } from "./dashboard-test-harness.js";
 
@@ -62,6 +63,23 @@ describe("dashboard API", () => {
     assert.equal(((await reply.json()) as { id: number }).id > 0, true);
     assert.equal((await s.call("/api/outbox", { ...s.json({ threadId: "u-lan", text: "x", when: "draft", replyToMessageId: "1" }), cookie })).status, 400);
     assert.equal((await s.call("/api/outbox", { ...s.json({ threadId: "u-lan", text: "y", when: "draft", replyToMessageId: 999999 }), cookie })).status, 400);
+  });
+
+  it("nhắc tên (@): gợi ý người trong nhóm; gửi tin kèm mentions thì lưu đúng vị trí; sai dạng / tin 1-1 thì 400", async () => {
+    const s = await setup();
+    const cookie = await login(s);
+    const live = { source: "live" as const, receivedAt: "2026-12-10T03:00:00.000Z" };
+    upsertMessage(s.db, sampleMessage({ msgId: "g1", cliMsgId: "cg1", threadId: "700", threadType: "group", senderId: "701", senderName: "Lê Quân" }), live);
+    const cands = await (await s.call("/api/threads/700/mention-candidates?q=quan", { cookie })).json();
+    assert.deepEqual(cands, { candidates: [{ userId: "701", name: "Lê Quân", alias: null, avatarUrl: null }] });
+    assert.deepEqual(await (await s.call("/api/threads/u-lan/mention-candidates?q=", { cookie })).json(), { candidates: [] });
+    const send = (body: object) => s.call("/api/outbox", { ...s.json({ when: "draft", ...body }), cookie });
+    const ok = await send({ threadId: "700", text: "Chào @Lê Quân nhé", mentions: [{ userId: "701", text: "@Lê Quân" }] });
+    assert.equal(ok.status, 200);
+    const id = ((await ok.json()) as { id: number }).id;
+    assert.deepEqual(getOutboxItem(s.db, id)!.mentions, [{ uid: "701", pos: 5, len: 8 }]);
+    assert.equal((await send({ threadId: "700", text: "x", mentions: "701" })).status, 400);
+    assert.equal((await send({ threadId: "u-lan", text: "Chào @Lan", mentions: [{ userId: "701", text: "@Lan" }] })).status, 400);
   });
 
   it("xóa tin khỏi kho: xem trước rồi xóa; danh sách rỗng, số sai thì 400", async () => {

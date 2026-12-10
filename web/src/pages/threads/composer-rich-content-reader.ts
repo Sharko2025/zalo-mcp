@@ -16,13 +16,21 @@ export type NodeLike = {
   getAttribute?: (name: string) => string | null;
   style?: { fontWeight?: string; fontStyle?: string; textDecoration?: string; textDecorationLine?: string; color?: string; fontSize?: string };
 };
-export type RichValue = { text: string; styles: ZaloStyle[] };
+/** Khối nhắc tên (@) trong ô soạn: `start` tính trên chữ đã cắt khoảng trắng hai đầu, `text` là "@Tên" */
+export type ComposerMention = { userId: string; text: string; start: number };
+/** `mentions` chỉ có khi ô soạn có khối nhắc tên */
+export type RichValue = { text: string; styles: ZaloStyle[]; mentions?: ComposerMention[] };
+/** Thẻ của khối nhắc tên trong ô soạn: `<span data-zl-mention="<mã người>" contenteditable="false">@Tên</span>` */
+export const MENTION_ATTR = "data-zl-mention";
 /** `collapseWhitespace`: HTML dán từ nơi khác (khoảng trắng / xuống dòng trong mã HTML không phải chữ); ô soạn thì giữ nguyên */
 export type ReadOptions = { collapseWhitespace: boolean };
 
 type Inline = { b: boolean; i: boolean; u: boolean; s: boolean; color: string | null; size: ZaloSize | null };
 type Ctx = { inline: Inline; listType: "bullet" | "number" | null; inLi: boolean; listDepth: number; quoteDepth: number; attrIndent: number; pre: boolean };
-type Line = { runs: Array<{ text: string; inline: Inline }>; list: "bullet" | "number" | null; indent: number };
+type Line = { runs: Array<{ text: string; inline: Inline; mention?: string }>; list: "bullet" | "number" | null; indent: number };
+
+const textOf = (n: NodeLike): string =>
+  n.nodeType === 3 ? (n.nodeValue ?? "") : Array.from(n.childNodes as ArrayLike<NodeLike>, textOf).join("");
 
 const SKIP = new Set(["SCRIPT", "STYLE", "HEAD", "TITLE", "META", "LINK", "TEMPLATE", "NOSCRIPT", "IMG", "SVG", "VIDEO", "AUDIO", "IFRAME", "OBJECT", "BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
 const BLOCK = new Set(["DIV", "P", "LI", "UL", "OL", "BLOCKQUOTE", "H1", "H2", "H3", "H4", "H5", "H6", "TR", "TABLE", "TBODY", "THEAD", "SECTION", "ARTICLE", "HEADER", "FOOTER", "PRE", "DL", "DT", "DD", "FIGURE", "ADDRESS", "HR"]);
@@ -82,7 +90,7 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
   const boundary = () => {
     if (hasContent(cur())) newLine();
   };
-  const append = (text: string, ctx: Ctx) => {
+  const append = (text: string, ctx: Ctx, mention?: string) => {
     const line = cur();
     if (!hasContent(line)) {
       if (opts.collapseWhitespace && !ctx.pre) text = text.replace(/^ +/, "");
@@ -90,7 +98,7 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
       line.list = ctx.inLi ? ctx.listType : null;
       line.indent = Math.min(MAX_INDENT, Math.max(0, ctx.listDepth - 1) + ctx.quoteDepth + ctx.attrIndent);
     }
-    line.runs.push({ text, inline: ctx.inline });
+    line.runs.push(mention ? { text, inline: ctx.inline, mention } : { text, inline: ctx.inline });
   };
 
   const walk = (node: NodeLike, ctx: Ctx) => {
@@ -107,6 +115,14 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
     const name = node.nodeName.toUpperCase();
     if (SKIP.has(name) || node.getAttribute?.("aria-hidden") === "true") return;
     if (name === "BR") return newLine();
+    // Khối nhắc tên: nguyên một đoạn "@Tên" gắn mã người (thiếu "@" hay mã lạ thì chỉ là chữ)
+    const mentionUid = node.getAttribute?.(MENTION_ATTR);
+    if (mentionUid != null) {
+      const label = textOf(node).replace(/[\u200b\ufeff]/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+      const next: Ctx = { ...ctx, inline: inlineOf(node, ctx.inline) };
+      if (label) append(label, next, /^\d+$/.test(mentionUid) && label.startsWith("@") && label.length > 1 ? mentionUid : undefined);
+      return;
+    }
     const block = BLOCK.has(name);
     const next: Ctx = { ...ctx, inline: inlineOf(node, ctx.inline) };
     if (name === "UL" || name === "OL") Object.assign(next, { listType: name === "UL" ? "bullet" : "number", listDepth: ctx.listDepth + 1, inLi: false });
@@ -126,6 +142,7 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
 
   // Ghép chữ + mã: định dạng chữ gộp các đoạn liền nhau cùng mã; danh sách / thụt lề mỗi dòng một mục phủ trọn dòng
   let text = "";
+  const mentions: ComposerMention[] = [];
   const inline: ZaloStyle[] = [];
   const block: ZaloStyle[] = [];
   lines.forEach((line, idx) => {
@@ -139,6 +156,7 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
       const st = codesOf(run.inline);
       const start = text.length;
       text += run.text;
+      if (run.mention) mentions.push({ userId: run.mention, text: run.text, start });
       if (!st || !run.text) continue;
       const prev = inline[inline.length - 1];
       if (prev && prev.st === st && prev.start + prev.len === start) prev.len += run.text.length;
@@ -159,5 +177,8 @@ export function readRichContent(root: NodeLike, opts: ReadOptions): RichValue {
       return { start: from, len: to - from, st: s.st };
     })
     .filter((s) => s.len > 0);
-  return { text: trimmed, styles };
+  const kept = mentions
+    .map((m) => ({ ...m, start: m.start - lead }))
+    .filter((m) => m.start >= 0 && trimmed.slice(m.start, m.start + m.text.length) === m.text);
+  return kept.length > 0 ? { text: trimmed, styles, mentions: kept } : { text: trimmed, styles };
 }
