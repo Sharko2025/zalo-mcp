@@ -63,7 +63,7 @@ export function McpConnectionSection() {
       <div>
         <h2 className="text-[18px] font-semibold text-ink">Kết nối AI (MCP)</h2>
         <p className="text-[13.5px] text-ink-soft">
-          Cho Claude Code, Claude.ai / Claude Desktop, Gemini CLI, Antigravity đọc tin Zalo của bạn qua HTTPS bằng token (và gửi tin, nếu
+          Cho Claude.ai / Claude Desktop, ChatGPT Desktop, Claude Code, Gemini CLI, Antigravity đọc tin Zalo của bạn qua HTTPS bằng token (và gửi tin, nếu
           nick đang Mở gửi tin).
         </p>
       </div>
