@@ -25,6 +25,11 @@ describe("đoạn cấu hình MCP cho từng ứng dụng AI", () => {
     assert.match(desktop, /API key: +<TOKEN>$/m);
     assert.doesNotMatch(desktop, /Bearer/, "ô API key của Claude Desktop chỉ nhận token, tự thêm Bearer");
     assert.match(mcpClientSnippet("claude-ai", URL, T), new RegExp(`^Server URL: ${URL}$`, "m"));
-    assert.deepEqual(MCP_CLIENTS.map((c) => c.id), ["claude-ai", "claude-code", "gemini-cli", "antigravity"], "Claude.ai / Desktop đứng đầu");
+    assert.deepEqual(MCP_CLIENTS.map((c) => c.id), ["claude-ai", "chatgpt", "claude-code", "gemini-cli", "antigravity"], "Claude.ai / Desktop đứng đầu, ChatGPT kế bên");
+    // ChatGPT Desktop: token đi trong header Authorization (ô Bearer token env var là TÊN biến môi trường, để trống)
+    const gpt = mcpClientSnippet("chatgpt", URL, T);
+    assert.match(gpt, new RegExp(`^URL: +${URL}$`, "m"));
+    assert.match(gpt, new RegExp(`^Header: Authorization = Bearer ${T}$`, "m"));
+    assert.match(gpt, /Streamable HTTP/);
   });
 });
