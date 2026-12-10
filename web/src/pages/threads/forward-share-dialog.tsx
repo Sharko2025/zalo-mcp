@@ -70,14 +70,14 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-2 backdrop-blur-[2px] sm:p-4" {...nen} role="dialog" aria-modal="true" aria-label="Chia sẻ">
       <div className="flex max-h-[92dvh] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-surface shadow-xl">
-        <div className="flex items-center border-b border-line px-5 py-3">
+        <div className="flex shrink-0 items-center border-b border-line px-5 py-3">
           <h2 className="text-[17px] font-semibold text-ink">{multi ? `Chia sẻ ${messages.length} tin nhắn` : "Chia sẻ"}</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className="ml-auto rounded-full p-1.5 text-ink-soft hover:bg-tile">
             <IconClose size={20} />
           </button>
         </div>
 
-        <div className="px-5 pt-3">
+        <div className="shrink-0 px-5 pt-3">
           <label className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:border-zalo-500">
             <IconSearch size={17} className="text-ink-soft" />
             <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm kiếm..." className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-soft" />
@@ -98,7 +98,8 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
           </div>
         </div>
 
-        <div className="flex min-h-[220px] flex-1 overflow-hidden px-3 sm:h-[46dvh] sm:flex-none">
+        {/* Danh sách co lại khi màn hình thấp: phần dưới (tin sẽ chia sẻ, lời nhắn, nút Chia sẻ) luôn hiện đủ */}
+        <div className="flex min-h-[140px] flex-1 overflow-hidden px-3 sm:h-[46dvh] sm:flex-initial">
           <ForwardTargetList list={list} isChosen={(id) => chosen.has(id)} full={chosen.size >= MAX_TARGETS} onToggle={toggle} />
           <div className="hidden w-60 shrink-0 flex-col border-l border-line pl-3 pt-2 sm:flex">
             <div className="flex items-center text-[14px]">
@@ -124,7 +125,7 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-line px-5 py-3">
+        <div className="shrink-0 space-y-2 border-t border-line px-5 py-3">
           <div className="rounded-lg bg-tile px-3 py-2">
             <div className="text-[13px] font-semibold text-ink">{multi ? `Chia sẻ ${plan.forwardable.length} tin nhắn` : "Chia sẻ tin nhắn"}</div>
             <div className="mt-0.5 max-h-[4.5em] space-y-1 overflow-y-auto text-[14px] leading-snug text-ink">
@@ -163,7 +164,7 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
           {error && <p className="text-[12px] text-red-600 dark:text-red-400">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 py-3">
           <span className="mr-auto text-[13px] text-ink-soft sm:hidden">
             Đã chọn {chosen.size}/{MAX_TARGETS}
           </span>
