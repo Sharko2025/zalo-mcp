@@ -3,6 +3,8 @@ import { isEnterToSend } from "./composer-enter-to-send";
 import { caretInListItem, normalizeEditorDom, readFormatState, runEditorCommand, type EditorCommand, type FormatState } from "./composer-editor-commands";
 import { readRichContent, type NodeLike, type RichValue } from "./composer-rich-content-reader";
 import { richValueToEditorHtml } from "./composer-rich-content-writer";
+import { ComposerMentionPicker } from "./composer-mention-picker";
+import { useComposerMentions, type MentionSearch } from "./use-composer-mentions";
 
 export type ComposerEditorHandle = {
   read: () => RichValue;
@@ -31,6 +33,7 @@ export function ComposerRichEditor({
   onFiles,
   onChange,
   onFormatState,
+  mentionSearch = null,
 }: {
   ref: Ref<ComposerEditorHandle>;
   formatOn: boolean;
@@ -44,6 +47,8 @@ export function ComposerRichEditor({
   onFiles: (files: File[]) => void;
   onChange: (v: { length: number; empty: boolean }) => void;
   onFormatState: (s: FormatState) => void;
+  /** Nhóm: gõ "@" để nhắc tên (gợi ý từ máy chủ); null = hội thoại 1-1, không nhắc tên */
+  mentionSearch?: MentionSearch | null;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(true);
@@ -59,6 +64,7 @@ export function ComposerRichEditor({
   const emitState = useCallback(() => {
     if (el.current) onFormatState(readFormatState(el.current));
   }, [onFormatState]);
+  const mentions = useComposerMentions(el, mentionSearch, emitChange);
 
   useImperativeHandle(
     ref,
@@ -100,6 +106,10 @@ export function ComposerRichEditor({
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (mentions.onKeyDown(e)) {
+      e.preventDefault();
+      return;
+    }
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === "x") {
       e.preventDefault();
@@ -165,6 +175,15 @@ export function ComposerRichEditor({
 
   return (
     <div className={`relative min-w-0 flex-1 ${fill ? "min-h-0" : ""}`}>
+      {mentions.state && (
+        <ComposerMentionPicker
+          items={mentions.state.items}
+          active={mentions.state.active}
+          loading={mentions.state.loading}
+          onPick={mentions.pick}
+          onHover={mentions.setActive}
+        />
+      )}
       {empty && <div className="pointer-events-none absolute inset-x-0 top-0 select-none truncate text-[15px] leading-[1.5] text-ink-soft">{placeholder}</div>}
       <div
         ref={el}
@@ -178,11 +197,19 @@ export function ComposerRichEditor({
         onInput={() => {
           if (el.current) normalizeEditorDom(el.current);
           emitChange();
+          mentions.refresh();
         }}
         onPaste={onPaste}
         onDrop={onDrop}
-        onKeyUp={emitState}
-        onMouseUp={emitState}
+        onKeyUp={(e) => {
+          emitState();
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") mentions.refresh();
+        }}
+        onMouseUp={() => {
+          emitState();
+          mentions.refresh();
+        }}
+        onBlur={mentions.close}
         className={`composer-rich-editor block min-h-[22.5px] w-full overflow-y-auto bg-transparent text-[15px] leading-[1.5] text-ink outline-none ${
           fill ? "h-full" : "max-h-[158px]"
         }`}

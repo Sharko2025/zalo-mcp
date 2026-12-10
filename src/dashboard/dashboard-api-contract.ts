@@ -292,6 +292,12 @@ export type ThreadLinksResponse = { items: SharedLink[]; total: number };
 export type ThreadMember = { userId: string; name: string | null; avatarUrl: string | null; isSelf: boolean };
 export type ThreadMembersResponse = { members: ThreadMember[]; total: number };
 
+// GET /api/threads/:threadId/mention-candidates?q=quan  (chỉ nhóm) - gợi ý người khi gõ "@" trong ô soạn: thành viên +
+//   người đã nhắn trong nhóm, bỏ mình, người nhắn gần đây trước, lọc không dấu, tối đa 20. `name` = chữ chèn sau "@"
+//   (tên Zalo), `alias` = tên gợi nhớ của mình (chỉ hiện trong danh sách)
+export type MentionCandidate = { userId: string; name: string; alias: string | null; avatarUrl: string | null };
+export type MentionCandidatesResponse = { candidates: MentionCandidate[] };
+
 // GET /api/media/:attachmentId?v=<dấu sha256>  -> nội dung file (Content-Type đúng), 404 nếu chưa tải; ?v= chỉ để
 // trình duyệt không lẫn bộ nhớ đệm giữa các nick / bản tải lại, máy chủ bỏ qua
 
@@ -374,6 +380,8 @@ export type SendRequest = {
   uploads?: Array<{ id: string; as: "photo" | "file" }>;
   /** Định dạng chữ: mỗi đoạn `{ start, len, st }` như Zalo ("b,c_db342e", "lst_1", "ind_20"...) */
   styles?: Array<{ start: number; len: number; st: string }>;
+  /** Nhắc tên (@) trong nhóm, theo thứ tự xuất hiện trong chữ: `text` là đoạn "@Tên" có trong chữ; tối đa 20 */
+  mentions?: Array<{ userId: string; text: string }>;
 };
 export type OutboxUploadResult = { uploadId: string; name: string; size: number };
 export type OutboxListResponse = { items: OutboxItem[]; counts: Record<OutboxStatus, number> };

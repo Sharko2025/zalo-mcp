@@ -134,3 +134,32 @@ describe("ghi chữ + mã Zalo thành HTML cho ô soạn", () => {
     assert.deepEqual(editor(richValueToEditorHtml(value)), value);
   });
 });
+
+describe("khối nhắc tên (@) trong ô soạn", () => {
+  const chip = (uid: string, label: string) => `<span data-zl-mention="${uid}" contenteditable="false">${label}</span>`;
+
+  it("đọc ra chữ + danh sách nhắc tên theo vị trí (đã cắt khoảng trắng đầu); đậm quanh khối vẫn giữ", () => {
+    const v = editor(`  Chào ${chip("701", "@Lê Quân")}&nbsp;và <b>${chip("702", "@Huy")}</b> nhé`);
+    assert.deepEqual(v, {
+      text: "Chào @Lê Quân và @Huy nhé",
+      styles: [{ start: 17, len: 4, st: "b" }],
+      mentions: [
+        { userId: "701", text: "@Lê Quân", start: 5 },
+        { userId: "702", text: "@Huy", start: 17 },
+      ],
+    });
+  });
+
+  it("không có khối thì không có trường mentions; khối thiếu @ hoặc mã lạ chỉ là chữ", () => {
+    assert.deepEqual(editor("chào"), { text: "chào", styles: [] });
+    assert.deepEqual(editor(`a ${chip("701", "Quân")} ${chip("x1", "@Huy")}`), { text: "a Quân @Huy", styles: [] });
+  });
+
+  it("ghi lại thành khối trong ô soạn (bản nháp, gửi lỗi trả chữ về): đọc lại ra y như cũ", () => {
+    const v = editor(`Chào ${chip("701", "@Lê Quân")} và <b>${chip("702", "@Huy &amp; Co")}</b>`);
+    const html = richValueToEditorHtml(v);
+    assert.match(html, /<span data-zl-mention="701" contenteditable="false" class="[^"]+">@Lê Quân<\/span>/);
+    assert.deepEqual(editor(html), v);
+  });
+});
+

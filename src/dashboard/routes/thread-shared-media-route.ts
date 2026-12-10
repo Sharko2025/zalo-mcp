@@ -2,9 +2,10 @@ import { Hono } from "hono";
 import { findThread } from "../../storage/message-read-queries.js";
 import { reactionSummaries } from "../../storage/message-reaction-store.js";
 import { getMeta } from "../../storage/thread-directory-store.js";
+import { mentionCandidates } from "../../storage/mention-candidate-queries.js";
 import { threadSharedLinks, threadMembers } from "../../storage/thread-links-and-members-queries.js";
 import { threadSharedMedia } from "../../storage/thread-shared-media-queries.js";
-import type { ThreadLinksResponse, ThreadMembersResponse, ThreadSharedMediaResponse } from "../dashboard-api-contract.js";
+import type { MentionCandidatesResponse, ThreadLinksResponse, ThreadMembersResponse, ThreadSharedMediaResponse } from "../dashboard-api-contract.js";
 import type { DashboardContext } from "../dashboard-context.js";
 import { toAttachmentInfo } from "../dashboard-dto-mappers.js";
 
@@ -64,6 +65,14 @@ export function threadSharedMediaRoute(ctx: DashboardContext): Hono {
       offset: clampInt(c.req.query("offset"), 0, 0, 1_000_000),
     });
     return c.json(page satisfies ThreadMembersResponse);
+  });
+
+  app.get("/threads/:threadId/mention-candidates", (c) => {
+    const thread = findThread(ctx.db, c.req.param("threadId"));
+    if (!thread) return c.json({ error: "Không có hội thoại này" }, 404);
+    if (thread.threadType !== "group") return c.json({ candidates: [] } satisfies MentionCandidatesResponse);
+    const query = (c.req.query("q") ?? "").slice(0, 60);
+    return c.json({ candidates: mentionCandidates(ctx.db, { groupId: thread.threadId, query }) } satisfies MentionCandidatesResponse);
   });
   return app;
 }

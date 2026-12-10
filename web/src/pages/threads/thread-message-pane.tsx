@@ -239,6 +239,7 @@ export function ThreadMessagePane({ threadId, focus, onBack }: { threadId: strin
           onQueued={pending.add}
           replyTarget={acts.replyTarget}
           onCancelReply={acts.cancelReply}
+          isGroup={isGroup}
         />
       )}
       {acts.overlays}

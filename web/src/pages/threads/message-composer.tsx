@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArchivedMessage, OutboxItem, TextStyleSpan } from "../../archive-api-types";
+import { api } from "../../dashboard-api-client";
 import { useDashboardShell } from "../../layout/dashboard-shell-context";
 import { IconWarning } from "../../shared/dashboard-icons";
 import { nowInZone } from "../../shared/format-archive-time";
@@ -42,9 +43,12 @@ export function MessageComposer({
   onQueued,
   replyTarget = null,
   onCancelReply,
+  isGroup = false,
 }: {
   threadId: string;
   threadName: string;
+  /** Nhóm: gõ "@" để nhắc tên thành viên */
+  isGroup?: boolean;
   /** Tin chữ "gửi ngay" đã vào hàng đợi: khung chat hiện ngay bong bóng tạm (có định dạng) */
   onQueued: (item: OutboxItem, text: string, quote: ArchivedMessage | null, styles: TextStyleSpan[]) => void;
   replyTarget?: ArchivedMessage | null;
@@ -90,6 +94,11 @@ export function MessageComposer({
     schedule: { date: sendDate, time: sendTime },
     onSent: () => setScheduleOpen(false),
   });
+
+  const mentionSearch = useMemo(
+    () => (isGroup ? (q: string) => api.mentionCandidates(threadId, q).then((r) => r.candidates) : null),
+    [isGroup, threadId],
+  );
 
   const canSubmit = (!content.empty || attachments.items.length > 0) && content.length <= MAX_TEXT && send.busy === null;
   const error = send.error ?? attachError;
@@ -209,6 +218,7 @@ export function MessageComposer({
           onFiles={onFiles}
           onChange={onContent}
           onFormatState={setFmt}
+          mentionSearch={mentionSearch}
         />
         {formatOn ? (
           <ComposerFormatToolbar state={fmt} expanded={expanded} onCommand={(cmd) => editor.current?.run(cmd)} onToggleExpand={() => setExpanded((v) => !v)} trailing={sendButton} />

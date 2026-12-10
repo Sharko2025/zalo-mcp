@@ -49,6 +49,13 @@ export function outboxAndSettingsRoutes(ctx: DashboardContext): Hono {
       return c.json({ error: "replyToMessageId phải là số tin trong kho" }, 400);
     }
     if (body.uploads !== undefined && !Array.isArray(body.uploads)) return c.json({ error: "uploads phải là danh sách" }, 400);
+    const mentions = body.mentions;
+    if (
+      mentions !== undefined &&
+      (!Array.isArray(mentions) || !mentions.every((m) => m && typeof m.userId === "string" && typeof m.text === "string" && m.text.length <= 200))
+    ) {
+      return c.json({ error: "mentions phải là danh sách { userId, text }" }, 400);
+    }
     let files: OutboxFile[] = [];
     try {
       files = resolveUploads(ctx.paths.outboxFilesDir, (body.uploads ?? []) as UploadUse[]);
@@ -67,6 +74,7 @@ export function outboxAndSettingsRoutes(ctx: DashboardContext): Hono {
         replyToMessageId: replyTo,
         files,
         styles: body.styles,
+        mentions,
         createdBy: "dashboard",
       },
     );

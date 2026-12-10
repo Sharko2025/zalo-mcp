@@ -42,6 +42,8 @@ export function useComposerSend(o: {
       text: value.text,
       when,
       ...(value.styles.length > 0 ? { styles: value.styles } : {}),
+      // Nhắc tên theo thứ tự xuất hiện; máy chủ tự tìm vị trí và kiểm người được nhắc có trong nhóm
+      ...(value.mentions?.length ? { mentions: value.mentions.map((m) => ({ userId: m.userId, text: m.text })) } : {}),
       ...(quote ? { replyToMessageId: quote.id } : {}),
       ...(when === "schedule" ? { sendDate: o.schedule.date, sendTime: o.schedule.time } : {}),
     };

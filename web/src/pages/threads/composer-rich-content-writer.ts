@@ -1,4 +1,4 @@
-import type { RichValue } from "./composer-rich-content-reader";
+import { MENTION_ATTR, type RichValue } from "./composer-rich-content-reader";
 import { EDITOR_FONT_SIZE, zaloStylesToSpans } from "./composer-zalo-format";
 
 /**
@@ -8,7 +8,12 @@ import { EDITOR_FONT_SIZE, zaloStylesToSpans } from "./composer-zalo-format";
  */
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function richValueToEditorHtml({ text, styles }: RichValue): string {
+/** Khối nhắc tên trong ô soạn: không sửa chữ bên trong được, Xóa là xóa cả khối */
+export const MENTION_CLASS = "rounded px-0.5 font-medium text-zalo-600 dark:text-zalo-500";
+export const mentionHtml = (userId: string, label: string) =>
+  `<span ${MENTION_ATTR}="${esc(userId)}" contenteditable="false" class="${MENTION_CLASS}">${esc(label)}</span>`;
+
+export function richValueToEditorHtml({ text, styles, mentions = [] }: RichValue): string {
   const spans = zaloStylesToSpans(styles, text.length);
   const inlineSpans = spans.filter((s) => s.bold || s.italic || s.underline || s.strike || s.color || s.size);
   const starts = [0];
@@ -17,13 +22,15 @@ export function richValueToEditorHtml({ text, styles }: RichValue): string {
   const lineHtml = (from: number, to: number): string => {
     const cuts = new Set([from, to]);
     for (const s of inlineSpans) for (const p of [s.start, s.end]) if (p > from && p < to) cuts.add(p);
+    for (const m of mentions) for (const p of [m.start, m.start + m.text.length]) if (p > from && p < to) cuts.add(p);
     const points = [...cuts].sort((a, b) => a - b);
     let html = "";
     for (let k = 0; k < points.length - 1; k++) {
       const a = points[k]!;
       const b = points[k + 1]!;
       const on = inlineSpans.filter((s) => s.start <= a && s.end >= b);
-      let piece = esc(text.slice(a, b));
+      const mention = mentions.find((m) => m.start === a && m.start + m.text.length === b);
+      let piece = mention ? mentionHtml(mention.userId, text.slice(a, b)) : esc(text.slice(a, b));
       if (on.some((s) => s.strike)) piece = `<s>${piece}</s>`;
       if (on.some((s) => s.underline)) piece = `<u>${piece}</u>`;
       if (on.some((s) => s.italic)) piece = `<i>${piece}</i>`;

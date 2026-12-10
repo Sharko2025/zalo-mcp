@@ -40,6 +40,7 @@ import type {
   ThreadSendersResponse,
   ThreadLinksResponse,
   ThreadMembersResponse,
+  MentionCandidatesResponse,
   ThreadSharedMediaResponse,
   UnreadSummaryResponse,
   MarkAllReadResponse,
@@ -162,6 +163,9 @@ export const api = {
     request<ThreadLinksResponse>(withQuery(`/api/threads/${enc(threadId)}/links`, p)),
   threadMembers: (threadId: string, p: { limit: number; offset: number }) =>
     request<ThreadMembersResponse>(withQuery(`/api/threads/${enc(threadId)}/members`, p)),
+  /** Gợi ý người khi gõ "@" trong nhóm (lọc không dấu, tối đa 20) */
+  mentionCandidates: (threadId: string, q: string) =>
+    request<MentionCandidatesResponse>(withQuery(`/api/threads/${enc(threadId)}/mention-candidates`, { q })),
   search: (p: {
     q?: string;
     threadId?: string;
