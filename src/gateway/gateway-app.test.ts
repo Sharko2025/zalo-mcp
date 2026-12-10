@@ -16,8 +16,9 @@ const KEY = "33".repeat(32);
 const OFFICE = "203.0.113.7";
 const OUTSIDE = "198.51.100.9";
 
-function setup() {
+function setup(extraEnv: Record<string, string> = {}) {
   const env = parseGatewayEnv({
+    ...extraEnv,
     PUBLIC_URL: "https://zalo-mcp.dev.pebsteel.com",
     GOOGLE_CLIENT_ID: "cid",
     GOOGLE_CLIENT_SECRET: "csecret",
@@ -117,6 +118,25 @@ describe("gateway: IP văn phòng", () => {
     const r = await s.call("/mcp", { ip: OUTSIDE, method: "POST" });
     assert.equal(r.status, 401);
     assert.match(await r.text(), /Token MCP/);
+  });
+});
+
+describe("gateway: mô tả máy chủ MCP (/.well-known)", () => {
+  it("bật: trả tên hiển thị cho mọi IP, không khai báo OAuth; tắt: 404; các đường .well-known khác 404 (không phải 403)", async () => {
+    const on = setup({ MCP_RESOURCE_METADATA: "true" });
+    for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
+      const r = await on.call(path, { ip: OUTSIDE });
+      assert.equal(r.status, 200);
+      assert.deepEqual(await r.json(), {
+        resource: "https://zalo-mcp.dev.pebsteel.com/mcp",
+        resource_name: "Pebsteel Zalo MCP",
+        bearer_methods_supported: ["header"],
+      });
+    }
+    assert.equal((await on.call("/.well-known/oauth-authorization-server", { ip: OUTSIDE })).status, 404);
+    assert.equal((await on.call("/gw/api/me", { ip: OUTSIDE })).status, 403, "trang web vẫn chỉ IP văn phòng");
+    const off = setup();
+    assert.equal((await off.call("/.well-known/oauth-protected-resource/mcp", { ip: OUTSIDE })).status, 404);
   });
 });
 

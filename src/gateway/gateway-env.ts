@@ -32,6 +32,12 @@ export const gatewayEnvSchema = z.object({
   PROVISIONER_SECRET: z.string().regex(/^[0-9a-fA-F]{64,}$/, "phải là hex >= 64 ký tự"),
   /** Cổng dashboard trong mỗi container người dùng */
   INSTANCE_PORT: z.coerce.number().int().default(3210),
+  /**
+   * Trả file mô tả máy chủ MCP (RFC 9728, /.well-known/oauth-protected-resource) có tên hiển thị, để Claude Desktop / Claude.ai
+   * điền sẵn tên connector. Không khai báo máy chủ OAuth nào (vẫn dùng token Bearer). false = các đường đó trả 404 như cũ
+   */
+  MCP_RESOURCE_METADATA: flag,
+  MCP_RESOURCE_NAME: z.string().trim().min(1).max(80).default("Pebsteel Zalo MCP"),
   /** CHỈ để chạy thử trên máy: /auth/dev?email=... đăng nhập không qua Google, chỉ nhận từ 127.0.0.1 */
   DEV_LOGIN: flag,
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
