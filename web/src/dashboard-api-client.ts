@@ -194,8 +194,8 @@ export const api = {
   messageDelete: (ids: number[]) => post<MessageDeleteResult>("/api/messages/delete", { ids }),
   /** Thả cảm xúc (6 cảm xúc nhanh); trả về khi daemon đã thả xong */
   messageReact: (id: number, icon: string) => post<ReactResult>(`/api/messages/${id}/react`, { icon }),
-  /** Chuyển tiếp (Chia sẻ) tin chữ / link tới tối đa 100 hội thoại */
-  messageForward: (id: number, body: ForwardRequestBody) => post<ForwardResult>(`/api/messages/${id}/forward`, body),
+  /** Chuyển tiếp (Chia sẻ) một hay nhiều tin chữ / link tới tối đa 100 hội thoại */
+  messagesForward: (body: ForwardRequestBody) => post<ForwardResult>("/api/messages/forward", body),
 
   /** Quản lý dữ liệu: dung lượng kho (refresh: đo lại ổ ở nền), hội thoại theo dung lượng, lưới file, xóa FILE giữ tin */
   storage: (refresh = false) => request<StorageOverviewResponse>(refresh ? "/api/storage?refresh=1" : "/api/storage"),

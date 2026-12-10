@@ -7,10 +7,9 @@ import { useChotNen } from "../../shared/backdrop-close-guard";
 import { IconClose, IconSearch, IconWarning } from "../../shared/dashboard-icons";
 import { threadDisplayName } from "../../shared/thread-kind-badge";
 import { ForwardTargetList } from "./forward-target-list";
+import { forwardPlan, MAX_FORWARD_ITEMS, MAX_FORWARD_TARGETS as MAX_TARGETS } from "./message-action-rules";
 import { useForwardTargetList, type ForwardTab } from "./use-forward-target-list";
 
-/** Khớp MAX_FORWARD_TARGETS phía server (src/outbox/enqueue-forward-request.ts) */
-const MAX_TARGETS = 100;
 const TABS: Array<[ForwardTab, string]> = [
   ["recent", "Gần đây"],
   ["group", "Nhóm trò chuyện"],
@@ -19,9 +18,10 @@ const TABS: Array<[ForwardTab, string]> = [
 
 /**
  * Hộp "Chia sẻ" như Zalo: tìm + chọn tối đa 100 hội thoại (tab Gần đây / Nhóm trò chuyện / Bạn bè), xem lại tin sẽ chia
- * sẻ, kèm lời nhắn tùy chọn. Bấm Chia sẻ chỉ GHI vào hàng đợi: mỗi nơi một tin, daemon gửi lần lượt vài giây một tin.
+ * sẻ, kèm lời nhắn tùy chọn. Một tin (nút Chuyển tiếp trên tin) hay nhiều tin (Chọn nhiều tin nhắn): tin không chuyển
+ * được (ảnh, file...) bị bỏ qua và báo trước. Bấm Chia sẻ chỉ GHI vào hàng đợi, daemon gửi lần lượt vài giây một tin.
  */
-export function ForwardShareDialog({ message, onClose, onDone }: { message: ArchivedMessage; onClose: () => void; onDone: (notice: string) => void }) {
+export function ForwardShareDialog({ messages, onClose, onDone }: { messages: ArchivedMessage[]; onClose: () => void; onDone: (notice: string) => void }) {
   const { killSwitch } = useDashboardShell();
   const [tab, setTab] = useState<ForwardTab>("recent");
   const [query, setQuery] = useState("");
@@ -33,6 +33,8 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
   const presentation = usePresentationMode();
   const list = useForwardTargetList(tab, query, presentation.active ? presentation.threadIds : null);
   const nen = useChotNen(onClose);
+  const plan = forwardPlan(messages, chosen.size);
+  const multi = messages.length > 1;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -52,8 +54,13 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
     setBusy(true);
     setError(null);
     try {
-      const r = await api.messageForward(message.id, { threadIds: [...chosen.keys()], note: note.trim() || undefined });
-      onDone(`Đã xếp chia sẻ tới ${chosen.size} hội thoại (${r.ids.length} tin) vào hàng đợi, daemon gửi lần lượt.`);
+      const r = await api.messagesForward({
+        messageIds: plan.forwardable.map((m) => m.id),
+        threadIds: [...chosen.keys()],
+        note: note.trim() || undefined,
+      });
+      const what = multi ? `${r.messages} tin ` : "";
+      onDone(`Đã xếp chia sẻ ${what}tới ${chosen.size} hội thoại (${r.ids.length} tin) vào hàng đợi, daemon gửi lần lượt.`);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -64,7 +71,7 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-2 backdrop-blur-[2px] sm:p-4" {...nen} role="dialog" aria-modal="true" aria-label="Chia sẻ">
       <div className="flex max-h-[92dvh] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-surface shadow-xl">
         <div className="flex items-center border-b border-line px-5 py-3">
-          <h2 className="text-[17px] font-semibold text-ink">Chia sẻ</h2>
+          <h2 className="text-[17px] font-semibold text-ink">{multi ? `Chia sẻ ${messages.length} tin nhắn` : "Chia sẻ"}</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className="ml-auto rounded-full p-1.5 text-ink-soft hover:bg-tile">
             <IconClose size={20} />
           </button>
@@ -119,9 +126,21 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
 
         <div className="space-y-2 border-t border-line px-5 py-3">
           <div className="rounded-lg bg-tile px-3 py-2">
-            <div className="text-[13px] font-semibold text-ink">Chia sẻ tin nhắn</div>
-            <p className="mt-0.5 max-h-[4.5em] overflow-y-auto whitespace-pre-wrap text-[14px] leading-snug text-ink [overflow-wrap:anywhere]">{message.link?.text ?? message.text}</p>
+            <div className="text-[13px] font-semibold text-ink">{multi ? `Chia sẻ ${plan.forwardable.length} tin nhắn` : "Chia sẻ tin nhắn"}</div>
+            <div className="mt-0.5 max-h-[4.5em] space-y-1 overflow-y-auto text-[14px] leading-snug text-ink">
+              {plan.forwardable.map((m) => (
+                <p key={m.id} className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${multi ? "line-clamp-2" : ""}`}>
+                  {m.link?.text ?? m.text}
+                </p>
+              ))}
+            </div>
           </div>
+          {plan.skipped > 0 && (
+            <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700 dark:text-amber-400">
+              <IconWarning size={14} /> Chuyển {plan.forwardable.length}/{messages.length} tin; bỏ qua {plan.skipped} tin ảnh, video, file, sticker hoặc
+              đã thu hồi (kho chưa chuyển tiếp được).
+            </p>
+          )}
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -133,6 +152,12 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
           {killSwitch?.killed && (
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-red-600 dark:text-red-400">
               <IconWarning size={14} /> Khóa khẩn cấp đang bật: tin sẽ nằm trong hàng đợi, không được gửi đi.
+            </p>
+          )}
+          {multi && chosen.size > 0 && (
+            <p className={`text-[12px] ${plan.tooMany ? "font-medium text-red-600 dark:text-red-400" : "text-ink-soft"}`}>
+              Sẽ gửi {plan.forwardable.length} tin x {chosen.size} nơi = {plan.total} tin
+              {plan.tooMany ? `, quá mức ${MAX_FORWARD_ITEMS} tin mỗi lần: bớt tin hoặc bớt nơi nhận.` : "."}
             </p>
           )}
           {error && <p className="text-[12px] text-red-600 dark:text-red-400">{error}</p>}
@@ -148,7 +173,7 @@ export function ForwardShareDialog({ message, onClose, onDone }: { message: Arch
           <button
             type="button"
             onClick={() => void share()}
-            disabled={chosen.size === 0 || busy}
+            disabled={chosen.size === 0 || busy || plan.forwardable.length === 0 || plan.tooMany}
             className="rounded-lg bg-zalo-500 px-5 py-2 text-[15px] font-semibold text-white hover:bg-zalo-600 disabled:opacity-40 disabled:hover:bg-zalo-500"
           >
             {busy ? "Đang xếp..." : "Chia sẻ"}

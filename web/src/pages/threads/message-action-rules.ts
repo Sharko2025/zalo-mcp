@@ -30,6 +30,22 @@ export const canReact = (m: ArchivedMessage) => m.recalledAt === null && /^\d+$/
 export const canForward = (m: ArchivedMessage) =>
   m.recalledAt === null && ((m.msgType === "webchat" && m.text.trim().length > 0) || m.link !== null);
 
+/** Khớp MAX_FORWARD_TARGETS / MAX_FORWARD_ITEMS phía server (src/outbox/enqueue-forward-request.ts) */
+export const MAX_FORWARD_TARGETS = 100;
+export const MAX_FORWARD_ITEMS = 300;
+
+/**
+ * Chuyển tiếp nhiều tin (Chọn nhiều tin nhắn): tin nào đi được (chữ, link; theo thứ tự thời gian như máy chủ xếp), bao
+ * nhiêu tin bị bỏ qua, tổng số tin sẽ gửi (số tin x số nơi, chưa kể lời nhắn) và có quá mức một lần không.
+ */
+export function forwardPlan(messages: ArchivedMessage[], targetCount: number) {
+  const forwardable = messages
+    .filter(canForward)
+    .sort((a, b) => (a.sentAt < b.sentAt ? -1 : a.sentAt > b.sentAt ? 1 : a.id - b.id));
+  const total = forwardable.length * targetCount;
+  return { forwardable, skipped: messages.length - forwardable.length, total, tooMany: total > MAX_FORWARD_ITEMS };
+}
+
 /** Chữ để Copy: chữ của tin (tin link là chữ người gửi gõ, có link); album thì chú thích; không có chữ thì null */
 export function copyTextOf(m: ArchivedMessage, album: ArchivedMessage[] | null): string | null {
   const text = album ? album.map((p) => p.text.trim()).filter(Boolean).join("\n") : (m.link?.text ?? m.text);

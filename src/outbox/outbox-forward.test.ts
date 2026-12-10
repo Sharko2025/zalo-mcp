@@ -8,7 +8,7 @@ import { openArchiveDatabase } from "../storage/open-archive-database.js";
 import { listThreadsPage } from "../storage/thread-list-queries.js";
 import { replaceFriendDirectory } from "../storage/thread-directory-store.js";
 import { getOutboxItem, listOutbox } from "../storage/outbox-store.js";
-import { enqueueForward, MAX_FORWARD_TARGETS } from "./enqueue-forward-request.js";
+import { enqueueForward, MAX_FORWARD_ITEMS, MAX_FORWARD_TARGETS } from "./enqueue-forward-request.js";
 import { OutboxSender } from "./outbox-sender-loop.js";
 import { forwardedMsgId } from "./outbox-zalo-message-content.js";
 
@@ -35,7 +35,9 @@ function setup() {
 }
 
 const fwd = (s: ReturnType<typeof setup>, msgId: string, threadIds: string[], note?: string) =>
-  enqueueForward(s.ctx, { messageId: s.idOf(msgId), threadIds, note, createdBy: "dashboard" });
+  enqueueForward(s.ctx, { messageIds: [s.idOf(msgId)], threadIds, note, createdBy: "dashboard" });
+const fwdMany = (s: ReturnType<typeof setup>, msgIds: string[], threadIds: string[], note?: string) =>
+  enqueueForward(s.ctx, { messageIds: msgIds.map(s.idOf), threadIds, note, createdBy: "dashboard" });
 
 describe("chuyển tiếp (Chia sẻ) một tin tới nhiều hội thoại", () => {
   it("mỗi nơi một mục hàng đợi cùng mã nhóm, lời nhắn đi ngay sau tin chuyển tiếp; bạn bè, nhóm, người lạ đều được", () => {
@@ -77,9 +79,48 @@ describe("chuyển tiếp (Chia sẻ) một tin tới nhiều hội thoại", ()
     assert.match(err(fwd(s, "1", many)), /tối đa 100/);
     assert.match(err(fwd(s, "1", ["u-lan", "u-khong-co"])), /Không thấy hội thoại thread_id=u-khong-co/);
     assert.match(err(fwd(s, "1", [])), /Chưa chọn/);
-    const ro = enqueueForward({ ...s.ctx, readOnly: true }, { messageId: s.idOf("1"), threadIds: ["u-lan"], createdBy: "dashboard" });
+    const ro = enqueueForward({ ...s.ctx, readOnly: true }, { messageIds: [s.idOf("1")], threadIds: ["u-lan"], createdBy: "dashboard" });
     assert.match(err(ro), /Chỉ đọc/);
     assert.equal(listOutbox(s.db, { limit: 5 }).length, 0);
+  });
+
+  it("chọn nhiều tin: mỗi nơi các tin theo thứ tự thời gian (không theo thứ tự chọn), lời nhắn đi cuối; bỏ qua ảnh và tin thu hồi", () => {
+    const s = setup();
+    // Tin "1" gửi sau tin "3": đổi giờ để thứ tự thời gian khác thứ tự id
+    s.db.prepare("UPDATE messages SET sent_at = '2026-11-09T05:00:00.000Z' WHERE msg_id = '1'").run();
+    s.db.prepare("UPDATE messages SET sent_at = '2026-11-09T04:00:00.000Z' WHERE msg_id = '3'").run();
+    const r = fwdMany(s, ["1", "4", "3", "5", "1"], ["u-lan", "g-1"], "xem nhé");
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.ok && { messages: r.messages, skipped: r.skipped, n: r.ids.length }, { messages: 2, skipped: 2, n: 6 });
+    assert.deepEqual(
+      listOutbox(s.db, { limit: 20 }).reverse().map((i) => [i.threadId, i.forwardOf ?? i.text]),
+      [
+        ["u-lan", s.idOf("3")],
+        ["u-lan", s.idOf("1")],
+        ["u-lan", "xem nhé"],
+        ["g-1", s.idOf("3")],
+        ["g-1", s.idOf("1")],
+        ["g-1", "xem nhé"],
+      ],
+    );
+  });
+
+  it("chọn nhiều tin: không tin nào chuyển được thì từ chối; vượt 300 tin (số tin x số nơi) thì từ chối, không tạo mục nào", () => {
+    const s = setup();
+    const err = (r: ReturnType<typeof fwdMany>) => (r.ok ? "" : r.error);
+    assert.match(err(fwdMany(s, ["4", "5"], ["u-lan"])), /Không tin nào trong 2 tin/);
+    assert.match(err(enqueueForward(s.ctx, { messageIds: [], threadIds: ["u-lan"], createdBy: "dashboard" })), /Chưa chọn tin/);
+    assert.match(err(enqueueForward(s.ctx, { messageIds: [999999], threadIds: ["u-lan"], createdBy: "dashboard" })), /Không thấy tin #999999/);
+    // 3 tin x 100 nơi = 300: vừa đủ; thêm 1 nơi là quá
+    const targets = Array.from({ length: MAX_FORWARD_TARGETS }, (_, i) => `u-${i}`);
+    for (const t of targets) upsertMessage(s.db, sampleMessage({ msgId: `x-${t}`, threadId: t, senderId: t, text: "hi" }), live);
+    assert.equal(MAX_FORWARD_ITEMS, 300);
+    const four = Array.from({ length: 4 }, (_, i) => `n-${i}`);
+    for (const m of four) upsertMessage(s.db, sampleMessage({ msgId: m, text: `tin ${m}` }), live);
+    assert.match(err(fwdMany(s, four, targets)), /4 tin x 100 nơi = 400 tin, quá mức 300/);
+    assert.equal(listOutbox(s.db, { limit: 5 }).length, 0);
+    const ok = fwdMany(s, four.slice(0, 3), targets);
+    assert.equal(ok.ok && ok.ids.length, 300);
   });
 
   it("daemon: tin chuyển tiếp đi bằng API chuyển tiếp, lời nhắn bằng tin chữ thường; cả hai không giả đang soạn", async () => {

@@ -11,6 +11,7 @@ import { loadDraftExtras, saveDraftReplyTarget } from "./composer-draft-store";
 import { ThreadStartCard } from "./thread-start-card";
 import { JumpToLatestButton } from "./jump-to-latest-button";
 import { MessageComposer } from "./message-composer";
+import { canForward } from "./message-action-rules";
 import { MessageSelectionBar } from "./message-selection-bar";
 import { PendingOutgoingBubbles } from "./pending-outgoing-bubbles";
 import { usePendingOutgoing } from "./use-pending-outgoing";
@@ -50,6 +51,8 @@ export function ThreadMessagePane({ threadId, focus, onBack }: { threadId: strin
     setTabPage(tabName);
     return () => setTabPage(null);
   }, [tabName]);
+  // Các tin đang chọn (Chọn nhiều tin nhắn) trong số tin đã tải: để Chuyển tiếp
+  const selectedMessages = useMemo(() => (acts.selected ? t.messages.filter((m) => acts.selected!.has(m.id)) : []), [acts.selected, t.messages]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const intent = useRef<ScrollIntent | null>(initialFocusId ? { kind: "message", id: initialFocusId } : { kind: "bottom" });
   const stickToBottom = useRef(!initialFocusId);
@@ -218,7 +221,13 @@ export function ThreadMessagePane({ threadId, focus, onBack }: { threadId: strin
       </div>
 
       {acts.selected ? (
-        <MessageSelectionBar count={acts.selected.size} onDelete={acts.deleteSelected} onCancel={acts.cancelSelect} />
+        <MessageSelectionBar
+          count={acts.selected.size}
+          forwardableCount={selectedMessages.filter(canForward).length}
+          onForward={acts.forwardSelected && (() => acts.forwardSelected?.(selectedMessages))}
+          onDelete={acts.deleteSelected}
+          onCancel={acts.cancelSelect}
+        />
       ) : readOnly ? (
         <div className="border-t border-line bg-surface px-4 py-3 text-center text-[13px] text-ink-soft">
           Nick này đang ở chế độ <b>Chỉ đọc</b>: kho chỉ nghe và lưu tin, không gửi gì. Đổi trong trang Tài khoản Zalo.

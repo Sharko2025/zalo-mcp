@@ -1,17 +1,43 @@
-import { IconTrash } from "../../shared/message-action-icons";
+import { IconForward, IconTrash } from "../../shared/message-action-icons";
 
-/** Thanh thay khung soạn khi đang Chọn nhiều tin nhắn: đếm số tin đã chọn, Xóa khỏi kho, Hủy */
-export function MessageSelectionBar({ count, onDelete, onCancel }: { count: number; onDelete: () => void; onCancel: () => void }) {
+/**
+ * Thanh thay khung soạn khi đang Chọn nhiều tin nhắn: đếm số tin đã chọn, Chuyển tiếp (chỉ tin chữ / link; nick Chỉ đọc
+ * thì không có), Xóa khỏi kho, Hủy.
+ */
+export function MessageSelectionBar({
+  count,
+  forwardableCount,
+  onForward,
+  onDelete,
+  onCancel,
+}: {
+  count: number;
+  forwardableCount: number;
+  onForward?: () => void;
+  onDelete: () => void;
+  onCancel: () => void;
+}) {
   return (
-    <div className="flex items-center gap-2 border-t border-line bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3">
       <span className="text-[14px] text-ink">
         Đã chọn <b className="tabular-nums">{count}</b> tin nhắn
       </span>
+      {onForward && (
+        <button
+          type="button"
+          onClick={onForward}
+          disabled={forwardableCount === 0}
+          title={count > 0 && forwardableCount === 0 ? "Kho chỉ chuyển tiếp được tin chữ và link (chưa chuyển tiếp được ảnh, video, file, sticker)" : undefined}
+          className="ml-auto flex items-center gap-1.5 rounded-lg bg-zalo-500 px-3 py-2 text-[14px] font-medium text-white hover:bg-zalo-600 disabled:opacity-40 disabled:hover:bg-zalo-500"
+        >
+          <IconForward size={16} /> Chuyển tiếp
+        </button>
+      )}
       <button
         type="button"
         onClick={onDelete}
         disabled={count === 0}
-        className="ml-auto flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-[14px] font-medium text-white hover:bg-red-700 disabled:opacity-40 disabled:hover:bg-red-600"
+        className={`${onForward ? "" : "ml-auto "}flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-[14px] font-medium text-white hover:bg-red-700 disabled:opacity-40 disabled:hover:bg-red-600`}
       >
         <IconTrash size={16} /> Xóa khỏi kho
       </button>
