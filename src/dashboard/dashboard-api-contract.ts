@@ -344,10 +344,11 @@ export type MessageDeleteResult = { deleted: number; filesRemoved: number; bytes
 export type ReactRequest = { icon: string };
 export type ReactResult = { ok: true };
 
-// POST /api/messages/:id/forward  body ForwardRequestBody -> ForwardResult | 400 ApiError
-//      Chuyển tiếp (Chia sẻ) tin chữ / link tới tối đa 100 hội thoại; mỗi nơi một mục hàng đợi (+ lời nhắn nếu có)
-export type ForwardRequestBody = { threadIds: string[]; note?: string };
-export type ForwardResult = { ids: number[]; batchId: string };
+// POST /api/messages/forward  body ForwardRequestBody -> ForwardResult | 400 ApiError
+//      Chuyển tiếp (Chia sẻ) một hay nhiều tin chữ / link tới tối đa 100 hội thoại; mỗi tin ở mỗi nơi một mục hàng đợi,
+//      theo thứ tự thời gian, lời nhắn (nếu có) đi cuối. Tin không chuyển được bị bỏ qua (skipped); tổng tối đa 300 tin
+export type ForwardRequestBody = { messageIds: number[]; threadIds: string[]; note?: string };
+export type ForwardResult = { ids: number[]; batchId: string; messages: number; skipped: number };
 
 // POST /api/outbox  body SendRequest            -> 200 OutboxItem | 400 ApiError
 //      when "now": vào hàng đợi đã duyệt, daemon gửi trong vài giây (web hỏi lại GET /api/outbox/:id)

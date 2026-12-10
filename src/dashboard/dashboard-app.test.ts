@@ -76,15 +76,20 @@ describe("dashboard API", () => {
     assert.equal(s.db.prepare("SELECT 1 FROM messages WHERE id = ?").get(id), undefined);
   });
 
-  it("chuyển tiếp: xếp mỗi nơi một mục hàng đợi; thiếu danh sách hội thoại thì 400", async () => {
+  it("chuyển tiếp: xếp mỗi nơi một mục hàng đợi; thiếu danh sách tin / hội thoại thì 400", async () => {
     const s = await setup();
     const cookie = await login(s);
     const id = (s.db.prepare("SELECT id FROM messages WHERE msg_type = 'webchat' LIMIT 1").get() as { id: number }).id;
-    const post = (body: unknown) => s.call(`/api/messages/${id}/forward`, { ...s.json(body), cookie });
-    assert.equal((await post({ note: "x" })).status, 400);
-    const ok = await post({ threadIds: ["u-lan"], note: "xem nhé" });
+    const post = (body: unknown) => s.call("/api/messages/forward", { ...s.json(body), cookie });
+    assert.equal((await post({ messageIds: [id], note: "x" })).status, 400);
+    assert.equal((await post({ messageIds: ["1"], threadIds: ["u-lan"] })).status, 400);
+    assert.equal((await post({ threadIds: ["u-lan"] })).status, 400);
+    const ok = await post({ messageIds: [id], threadIds: ["u-lan"], note: "xem nhé" });
     assert.equal(ok.status, 200);
-    assert.equal(((await ok.json()) as { ids: number[] }).ids.length, 2);
+    assert.deepEqual(
+      (({ ids, messages, skipped }) => ({ n: ids.length, messages, skipped }))((await ok.json()) as { ids: number[]; messages: number; skipped: number }),
+      { n: 2, messages: 1, skipped: 0 },
+    );
   });
 
   it("thả cảm xúc: cảm xúc lạ / tin không có mã Zalo thì 400; daemon thả xong thì 200", async () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ArchivedMessage } from "../../archive-api-types";
-import { canForward, canReact, canReply, copyTextOf, MENU_W, menuPosition } from "./message-action-rules";
+import { canForward, canReact, canReply, copyTextOf, forwardPlan, MENU_W, menuPosition } from "./message-action-rules";
 
 const msg = (o: Partial<ArchivedMessage>): ArchivedMessage => ({
   id: 1,
@@ -60,5 +60,24 @@ describe("thao tác trên tin (thanh nút khi rê chuột)", () => {
     assert.deepEqual(menuPosition(btn(600, 100), true, vp), { left: 628 - MENU_W, top: 134 });
     // Sát mép phải cửa sổ thì dịch vào trong
     assert.equal(menuPosition(btn(1400, 100), false, vp).left, 1500 - MENU_W - 8);
+  });
+});
+
+describe("chuyển tiếp nhiều tin", () => {
+  it("chỉ giữ tin chữ / link chưa thu hồi, theo thứ tự thời gian; đếm tin bỏ qua và tổng số tin (tin x nơi)", () => {
+    const later = msg({ id: 1, sentAt: "2026-11-09T05:00:00.000Z" });
+    const earlier = msg({ id: 2, sentAt: "2026-11-09T04:00:00.000Z", msgType: "chat.recommended", text: "", link: LINK });
+    const photo = msg({ id: 3, msgType: "chat.photo", text: "" });
+    const recalled = msg({ id: 4, recalledAt: "2026-11-09T06:00:00.000Z" });
+    const p = forwardPlan([later, photo, earlier, recalled], 3);
+    assert.deepEqual(p.forwardable.map((m) => m.id), [2, 1]);
+    assert.deepEqual([p.skipped, p.total, p.tooMany], [2, 6, false]);
+  });
+
+  it("vượt 300 tin một lần thì quá mức; 300 vừa đủ", () => {
+    const many = Array.from({ length: 3 }, (_, i) => msg({ id: i + 1 }));
+    assert.equal(forwardPlan(many, 100).tooMany, false);
+    assert.equal(forwardPlan([...many, msg({ id: 9 })], 100).tooMany, true);
+    assert.deepEqual(forwardPlan([msg({ msgType: "chat.photo", text: "" })], 5), { forwardable: [], skipped: 1, total: 0, tooMany: false });
   });
 });

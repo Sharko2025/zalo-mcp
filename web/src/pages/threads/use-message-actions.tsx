@@ -24,7 +24,8 @@ export function useMessageActions({
   initialReplyTarget?: ArchivedMessage | null;
 }) {
   const [replyTarget, setReplyTarget] = useState<ArchivedMessage | null>(initialReplyTarget);
-  const [forwardTarget, setForwardTarget] = useState<ArchivedMessage | null>(null);
+  /** Tin đang mở hộp Chia sẻ: một tin (nút Chuyển tiếp) hoặc các tin đang chọn (Chọn nhiều tin nhắn) */
+  const [forwardList, setForwardList] = useState<ArchivedMessage[] | null>(null);
   /** null = không ở chế độ Chọn nhiều tin nhắn */
   const [selected, setSelected] = useState<Set<number> | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function useMessageActions({
   const actions = useMemo<MessageActions>(
     () => ({
       reply: readOnly ? undefined : setReplyTarget,
-      forward: readOnly ? undefined : setForwardTarget,
+      forward: readOnly ? undefined : (msg) => setForwardList([msg]),
       // Cảm xúc hiện trên tin khi listener ghi lại (SSE tải lại); chỉ báo khi hỏng
       react: readOnly
         ? undefined
@@ -95,12 +96,14 @@ export function useMessageActions({
   const overlays = (
     <>
       {confirmDialog}
-      {forwardTarget && (
+      {forwardList && (
         <ForwardShareDialog
-          message={forwardTarget}
-          onClose={() => setForwardTarget(null)}
+          messages={forwardList}
+          onClose={() => setForwardList(null)}
           onDone={(text) => {
-            setForwardTarget(null);
+            // Chia sẻ từ Chọn nhiều tin nhắn: xong thì thoát chế độ chọn (đang chọn thì không có nút Chuyển tiếp trên tin)
+            setSelected(null);
+            setForwardList(null);
             setNotice(text);
           }}
         />
@@ -121,6 +124,8 @@ export function useMessageActions({
     toggle,
     cancelSelect: () => setSelected(null),
     deleteSelected: () => selected && selected.size > 0 && void remove([...selected]),
+    /** Chuyển tiếp các tin đang chọn (truyền tin đã tải trong khung chat); nick Chỉ đọc thì không có */
+    forwardSelected: readOnly ? undefined : (messages: ArchivedMessage[]) => messages.length > 0 && setForwardList(messages),
     overlays,
   };
 }
