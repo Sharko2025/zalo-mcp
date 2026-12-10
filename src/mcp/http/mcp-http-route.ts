@@ -5,7 +5,7 @@ import type { Logger } from "pino";
 import type { ReadToolContext } from "../archive-read-tool-handlers.js";
 import { createArchiveMcpServer } from "../create-archive-mcp-server.js";
 import { IpFailureLimiter, PerKeyRateLimiter } from "./mcp-request-limiters.js";
-import { recordMcpCall, verifyMcpToken, type McpCallOutcome } from "./mcp-token-store.js";
+import { recordMcpCall, verifyMcpToken, type McpCallOutcome, type McpVia } from "./mcp-token-store.js";
 
 export type McpToolContext = ReadToolContext & { readonly readOnly: boolean; readonly outboxFilesDir?: string };
 
@@ -17,6 +17,7 @@ export type McpToolContext = ReadToolContext & { readonly readOnly: boolean; rea
  *   người vào một mục "không rõ" thì một kẻ dò làm khóa lây tất cả);
  * - mỗi token tối đa `callsPerMinute` lần mỗi phút (429);
  * - dùng nguyên bộ tool MCP của kho theo nick đang dùng; gửi được hay không theo nick (Chỉ đọc / Mở gửi tin).
+ * - `/mcp-oauth`: như `/mcp` nhưng chỉ nhận token OAuth (gateway cấp sau trang đồng ý); `/mcp` chỉ nhận token thường.
  * Mỗi lần gọi ghi nhật ký (không ghi nội dung).
  */
 const MAX_FAILURES = 3;
@@ -36,7 +37,7 @@ export function mcpHttpRoute(o: {
   const failures = new IpFailureLimiter({ maxFailures: MAX_FAILURES, windowMs: FAILURE_WINDOW_MS, blockMs: FAILURE_WINDOW_MS });
   const rate = new PerKeyRateLimiter({ limit: o.callsPerMinute, windowMs: 60_000 });
 
-  app.all("/mcp", async (c) => {
+  const handle = (via: McpVia) => async (c: Context) => {
     const at = now();
     const ip = o.clientIp(c);
     const { method, tool } = await describeRequest(c);
@@ -58,11 +59,18 @@ export function mcpHttpRoute(o: {
       );
     }
     const token = /^Bearer\s+(\S+)$/i.exec(auth)?.[1] ?? "";
-    const check = verifyMcpToken(o.instanceDb, token, o.instanceId, at);
+    const check = verifyMcpToken(o.instanceDb, token, o.instanceId, at, via);
     if (!check.ok) {
-      if (ip) failures.recordFailure(ip, at.getTime());
+      // Dán nhầm địa chỉ không phải dò token: không tính vào số lần sai
+      if (ip && check.reason !== "wrong_address") failures.recordFailure(ip, at.getTime());
       log("unauthorized");
-      return c.json({ error: "Token MCP không hợp lệ, đã thu hồi hoặc hết hạn" }, 401, { "www-authenticate": 'Bearer realm="zalo-mcp"' });
+      const error =
+        check.reason === "wrong_address"
+          ? via === "oauth"
+            ? "Token này dùng ở địa chỉ /mcp, không dùng ở /mcp-oauth"
+            : "Token OAuth chỉ dùng ở địa chỉ /mcp-oauth"
+          : "Token MCP không hợp lệ, đã thu hồi hoặc hết hạn";
+      return c.json({ error }, 401, { "www-authenticate": 'Bearer realm="zalo-mcp"' });
     }
     if (ip) failures.recordSuccess(ip);
     const who = { id: check.record.id, name: check.record.name };
@@ -85,7 +93,9 @@ export function mcpHttpRoute(o: {
     } finally {
       void server.close().catch(() => undefined);
     }
-  });
+  };
+  app.all("/mcp", handle("token"));
+  app.all("/mcp-oauth", handle("oauth"));
   return app;
 }
 

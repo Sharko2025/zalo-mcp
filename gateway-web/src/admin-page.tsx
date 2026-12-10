@@ -85,7 +85,7 @@ export function AdminPage({ me }: { me: string }) {
         ) : tab === "access" ? (
           <AccessTab ov={ov} act={act} />
         ) : tab === "system" ? (
-          <SystemTab ov={ov} />
+          <SystemTab ov={ov} act={act} />
         ) : (
           <LogTab />
         )}
@@ -456,9 +456,10 @@ function AccessTab({ ov, act }: { ov: Overview; act: Act }) {
   );
 }
 
-function SystemTab({ ov }: { ov: Overview }) {
+function SystemTab({ ov, act }: { ov: Overview; act: Act }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <OAuthBox ov={ov} act={act} />
       <section className="card flex flex-col gap-2 p-5 text-[13.5px]">
         <h2 className="m-0 mb-1 text-[16px] font-bold">Hệ thống</h2>
         <Row k="Phiên bản" v={ov.version} />
@@ -490,6 +491,41 @@ function SystemTab({ ov }: { ov: Overview }) {
       </section>
       <EmailBox />
     </div>
+  );
+}
+
+/** Kết nối OAuth (ChatGPT web): bật / tắt nhanh khi có sự cố; /mcp (token) không bị ảnh hưởng */
+function OAuthBox({ ov, act }: { ov: Overview; act: Act }) {
+  const on = ov.oauth.enabled;
+  const counted = ov.users.filter((u) => u.oauthTokens !== null);
+  const total = counted.reduce((n, u) => n + (u.oauthTokens ?? 0), 0);
+  const people = counted.filter((u) => (u.oauthTokens ?? 0) > 0).length;
+  return (
+    <section className="card flex flex-col gap-2 p-5 text-[13.5px] lg:col-span-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="m-0 mr-auto text-[16px] font-bold">Kết nối OAuth (ChatGPT web)</h2>
+        <span className={`rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${on ? "bg-green-50 text-green-700" : "bg-tile text-ink-soft"}`}>
+          {on ? "Đang bật" : "Đang tắt"}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          className={on ? "btn" : "btn btn-primary"}
+          onClick={() => void act(on ? "Tắt kết nối OAuth" : "Bật kết nối OAuth", () => api.setOauth(!on))}
+        >
+          {on ? "Tắt" : "Bật"}
+        </button>
+      </div>
+      <p className="m-0 text-[13px] text-ink-soft">
+        Tắt thì địa chỉ /mcp-oauth ngừng nhận kết nối mới và mọi token OAuth đang có bị từ chối. Địa chỉ /mcp (token) không bị ảnh hưởng.
+      </p>
+      <Row k="Địa chỉ" v={ov.oauth.url} />
+      <Row k="Ứng dụng được phép" v={`${ov.oauth.allowedHosts.join(", ")} (OAUTH_ALLOWED_HOSTS)`} />
+      <Row k="Trang đồng ý" v="Chỉ từ mạng văn phòng, đăng nhập Google" />
+      <Row k="Kết nối đang có" v={`${total} (${people} người dùng)${counted.length < ov.users.length ? " · không đếm được người đang dừng" : ""}`} />
+      <p className="m-0 text-[12.5px] text-ink-soft">Liên kết, từ chối, thu hồi và chặn ứng dụng lạ: tab Nhật ký, lọc "OAuth".</p>
+    </section>
   );
 }
 
@@ -604,6 +640,7 @@ function LogTab() {
     ["signin", "Đăng nhập"],
     ["request", "Yêu cầu"],
     ["blocked", "Bị chặn"],
+    ["oauth", "OAuth"],
   ];
   return (
     <section className="card flex flex-col gap-3 p-5">

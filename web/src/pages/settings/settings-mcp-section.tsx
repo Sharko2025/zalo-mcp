@@ -33,25 +33,35 @@ export function McpConnectionSection() {
   const [calls, setCalls] = useState<McpCallItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ token: string; name: string } | null>(null);
+  const [oauth, setOauth] = useState<{ enabled: boolean; url: string } | null>(null);
 
   const load = useCallback(() => {
     setError(null);
-    Promise.all([api.mcpInfo(), api.mcpTokens(), api.mcpCalls()])
-      .then(([i, t, c]) => {
+    Promise.all([api.mcpInfo(), api.mcpTokens(), api.mcpCalls(), api.oauthInfo()])
+      .then(([i, t, c, o]) => {
         setInfo(i);
         setTokens(t.tokens);
         setCalls(c.calls);
+        setOauth(o);
       })
       .catch((err: unknown) => setError(errorText(err)));
   }, []);
   useEffect(load, [load]);
 
   const revoke = async (t: McpTokenItem) => {
-    const ok = await confirm({
-      title: `Thu hồi token "${t.name}"?`,
-      message: "Ứng dụng AI đang dùng token này sẽ không gọi được nữa. Không hoàn tác được; muốn dùng lại thì tạo token mới.",
-      confirmLabel: "Thu hồi",
-    });
+    const ok = await confirm(
+      t.client
+        ? {
+            title: `Thu hồi kết nối "${t.name}"?`,
+            message: `${t.name} sẽ không gọi được nữa. Muốn dùng lại thì bấm Connect lại trong ứng dụng đó (${t.client}).`,
+            confirmLabel: "Thu hồi",
+          }
+        : {
+            title: `Thu hồi token "${t.name}"?`,
+            message: "Ứng dụng AI đang dùng token này sẽ không gọi được nữa. Không hoàn tác được; muốn dùng lại thì tạo token mới.",
+            confirmLabel: "Thu hồi",
+          },
+    );
     if (!ok) return;
     await api.mcpRevokeToken(t.id).catch((err: unknown) => setError(errorText(err)));
     if (created?.name === t.name) setCreated(null);
@@ -63,7 +73,7 @@ export function McpConnectionSection() {
       <div>
         <h2 className="text-[18px] font-semibold text-ink">Kết nối AI (MCP)</h2>
         <p className="text-[13.5px] text-ink-soft">
-          Cho Claude.ai / Claude Desktop, ChatGPT Desktop, Claude Code, Gemini CLI, Antigravity đọc tin Zalo của bạn qua HTTPS bằng token (và gửi tin, nếu
+          Cho Claude.ai / Claude Desktop, ChatGPT (desktop và web), Claude Code, Gemini CLI, Antigravity đọc tin Zalo của bạn qua HTTPS (và gửi tin, nếu
           nick đang Mở gửi tin).
         </p>
       </div>
@@ -89,12 +99,21 @@ export function McpConnectionSection() {
             </div>
           )}
 
-          <section className="gc-card flex flex-wrap items-center gap-3 p-4">
-            <span className="text-[13.5px] text-ink-soft">Địa chỉ MCP</span>
-            <code className="min-w-0 flex-1 truncate rounded-lg bg-tile px-3 py-2 text-[13px] text-ink">{info.url}</code>
-            <button type="button" onClick={() => void copy(info.url)} className={btnClass("secondary", "sm")}>
-              Chép
-            </button>
+          <section className="gc-card space-y-3 p-4">
+            <AddressRow
+              label="Địa chỉ MCP · dùng token"
+              apps={oauth ? "Claude Desktop, ChatGPT Desktop, Claude Code, Gemini CLI, Antigravity" : null}
+              url={info.url}
+            />
+            {oauth?.enabled && (
+              <div className="border-t border-line pt-3">
+                <AddressRow label="Địa chỉ OAuth · đăng nhập Google" isNew apps="ChatGPT web" url={oauth.url} />
+                <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+                  ChatGPT web: Plugins › Add › Add custom MCP server › dán địa chỉ này vào Server URL › Authentication chọn <b>OAuth</b> › Connect › đăng
+                  nhập Google và bấm <b>Cho phép</b> (ở mạng văn phòng). Không cần tạo token: kết nối tự hiện trong danh sách dưới.
+                </p>
+              </div>
+            )}
           </section>
 
           {created && <CreatedTokenCard url={info.url} token={created.token} name={created.name} onDone={() => setCreated(null)} />}
@@ -115,10 +134,11 @@ export function McpConnectionSection() {
               <p className="py-3 text-[13.5px] text-ink-soft">Chưa có token nào. Đặt tên (vd "Claude Code - laptop") rồi bấm Tạo token.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] border-collapse text-[13.5px]">
+                <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
                   <thead>
                     <tr className="text-left text-[12px] text-ink-soft">
                       <th className="border-b border-line px-2 py-2 font-semibold">Tên</th>
+                      <th className="border-b border-line px-2 py-2 font-semibold">Kiểu</th>
                       <th className="border-b border-line px-2 py-2 font-semibold">Mã</th>
                       <th className="border-b border-line px-2 py-2 font-semibold">Dùng lần cuối</th>
                       <th className="border-b border-line px-2 py-2 font-semibold">Hết hạn</th>
@@ -129,6 +149,15 @@ export function McpConnectionSection() {
                     {tokens.map((t) => (
                       <tr key={t.id} className="border-b border-line/60">
                         <td className="px-2 py-2.5 font-medium text-ink">{t.name}</td>
+                        <td className="px-2 py-2.5">
+                          {t.client ? (
+                            <span className="inline-block whitespace-nowrap rounded-full bg-zalo-50 px-2 py-0.5 text-[12px] font-semibold text-zalo-700 dark:bg-zalo-500/15">
+                              OAuth · {t.client}
+                            </span>
+                          ) : (
+                            <span className="text-ink-soft">Token</span>
+                          )}
+                        </td>
                         <td className="px-2 py-2.5 font-mono text-[12.5px] text-ink-soft">{t.prefix}</td>
                         <td className="px-2 py-2.5 text-ink-soft">{t.lastUsedAt ? formatDateTime(t.lastUsedAt, tz) : "chưa dùng"}</td>
                         <td className="px-2 py-2.5 text-ink-soft">{t.expiresAt ? formatDateTime(t.expiresAt, tz) : "Không hết hạn"}</td>
@@ -189,6 +218,22 @@ export function McpConnectionSection() {
         </>
       )}
       {confirmDialog}
+    </div>
+  );
+}
+
+function AddressRow({ label, apps, url, isNew }: { label: string; apps: string | null; url: string; isNew?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="basis-full text-[13.5px] text-ink-soft">
+        <b className="font-semibold text-ink">{label}</b>
+        {isNew && <span className="ml-1.5 rounded-full bg-zalo-500 px-1.5 py-px text-[11px] font-semibold text-white">Mới</span>}
+        {apps && <span> ({apps})</span>}
+      </span>
+      <code className="min-w-0 flex-1 truncate rounded-lg bg-tile px-3 py-2 text-[13px] text-ink">{url}</code>
+      <button type="button" onClick={() => void copy(url)} className={btnClass("secondary", "sm")}>
+        Chép
+      </button>
     </div>
   );
 }

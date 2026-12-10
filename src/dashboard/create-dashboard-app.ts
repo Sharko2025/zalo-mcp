@@ -92,14 +92,14 @@ export function createDashboardApp(
   });
   // Docker / gateway hỏi container còn sống: không cần đăng nhập, không lộ gì ngoài phiên bản
   app.get("/healthz", (c) => c.json({ ok: true, version: ctx.version, mode: env.DEPLOY_MODE }));
-  // Chế độ gateway: mọi thứ (trừ /healthz và /mcp - có token riêng) phải đi qua gateway với email chủ container đã ký
+  // Chế độ gateway: mọi thứ (trừ /healthz, /mcp và /mcp-oauth - có token riêng) phải đi qua gateway với email chủ container đã ký
   if (gateway) {
     app.use(
       "*",
       requireGatewayIdentity({
         secretHex: env.GATEWAY_SHARED_SECRET ?? "",
         ownerEmail: env.GATEWAY_OWNER_EMAIL ?? "",
-        skip: (p) => p === "/healthz" || p === "/mcp",
+        skip: (p) => p === "/healthz" || p === "/mcp" || p === "/mcp-oauth",
       }),
     );
   }

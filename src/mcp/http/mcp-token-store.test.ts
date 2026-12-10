@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import {
   createMcpToken,
@@ -46,8 +48,8 @@ describe("token MCP", () => {
     assert.equal(reason(r.token, "u4"), "malformed", "token của người khác gửi nhầm container");
     assert.equal(reason(r.token.slice(0, -1) + (r.token.endsWith("A") ? "B" : "A")), "unknown");
     assert.equal(reason(r.token, "u3", later(31)), "expired");
-    assert.equal(revokeMcpToken(db, r.record.id, later(2)), true);
-    assert.equal(revokeMcpToken(db, r.record.id, later(2)), false);
+    assert.equal(revokeMcpToken(db, r.record.id, later(2))?.name, "a");
+    assert.equal(revokeMcpToken(db, r.record.id, later(2)), null);
     assert.equal(reason(r.token), "revoked");
     assert.deepEqual(listMcpTokens(db, later(3)), []);
   });
@@ -61,6 +63,41 @@ describe("token MCP", () => {
     assert.equal(listMcpTokens(db, later(365 * 50)).length, 1);
     revokeMcpToken(db, r.record.id, later(1));
     assert.equal(verifyMcpToken(db, r.token, "u3", later(2)).ok, false);
+  });
+
+  it("token OAuth chỉ dùng ở /mcp-oauth, token thường chỉ dùng ở /mcp", () => {
+    const db = openInstanceDb(":memory:");
+    const manual = createMcpToken(db, { instanceId: "u3", name: "Claude Desktop", days: 90, now: NOW });
+    const oauth = createMcpToken(db, { instanceId: "u3", name: "ChatGPT web", days: 90, now: NOW, client: "ChatGPT.com" });
+    assert.ok(manual.ok && oauth.ok);
+    assert.equal(oauth.record.client, "chatgpt.com");
+    assert.equal(manual.record.client, null);
+    const reason = (t: string, via: "token" | "oauth") => {
+      const c = verifyMcpToken(db, t, "u3", later(1), via);
+      return c.ok ? "ok" : c.reason;
+    };
+    assert.equal(reason(manual.token, "token"), "ok");
+    assert.equal(reason(manual.token, "oauth"), "wrong_address");
+    assert.equal(reason(oauth.token, "oauth"), "ok");
+    assert.equal(reason(oauth.token, "token"), "wrong_address");
+    assert.equal(listMcpTokens(db, later(1)).find((t) => t.id === oauth.record.id)?.client, "chatgpt.com");
+    assert.equal(createMcpToken(db, { instanceId: "u3", name: "x", days: 90, now: NOW, client: "evil host/" }).ok, false);
+  });
+
+  it("kho cũ chưa có cột client: tự thêm, token cũ thành token thường", () => {
+    const file = `${process.env.TMPDIR ?? "/tmp"}/mcp-token-migrate-${process.pid}-${Date.now()}.db`;
+    const old = new DatabaseSync(file);
+    old.exec(
+      "CREATE TABLE mcp_tokens (id INTEGER PRIMARY KEY, name TEXT NOT NULL, prefix TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT)",
+    );
+    old.prepare("INSERT INTO mcp_tokens (name, prefix, hash, created_at, expires_at) VALUES ('cũ', 'zmcp_u3_abcd…', 'h', ?, ?)").run(NOW.toISOString(), later(9).toISOString());
+    old.close();
+    const db = openInstanceDb(file);
+    assert.equal(listMcpTokens(db, later(1))[0]?.client, null);
+    db.close();
+    fs.rmSync(file, { force: true });
+    fs.rmSync(`${file}-wal`, { force: true });
+    fs.rmSync(`${file}-shm`, { force: true });
   });
 
   it(`kiểm đầu vào: tên, hạn dùng; tối đa ${MAX_ACTIVE_TOKENS} token đang dùng`, () => {
