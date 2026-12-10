@@ -22,6 +22,6 @@ describe("đoạn cấu hình MCP cho từng ứng dụng AI", () => {
 
   it("chưa có token (đã cất từ trước): chữ giữ chỗ <TOKEN>; đủ 4 ứng dụng", () => {
     assert.match(mcpClientSnippet("claude-ai", URL, null), /Bearer <TOKEN>/);
-    assert.deepEqual(MCP_CLIENTS.map((c) => c.id), ["claude-code", "claude-ai", "gemini-cli", "antigravity"]);
+    assert.deepEqual(MCP_CLIENTS.map((c) => c.id), ["claude-ai", "claude-code", "gemini-cli", "antigravity"], "Claude.ai / Desktop đứng đầu");
   });
 });
