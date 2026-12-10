@@ -38,6 +38,15 @@ export const gatewayEnvSchema = z.object({
    */
   MCP_RESOURCE_METADATA: flag,
   MCP_RESOURCE_NAME: z.string().trim().min(1).max(80).default("Pebsteel Zalo MCP"),
+  /**
+   * Kết nối OAuth (ChatGPT web) ở /mcp-oauth: chỉ ứng dụng có địa chỉ trả về https trên các tên miền này (kể cả tên miền
+   * con) mới đăng ký / xin quyền được. Bật / tắt OAuth: trang Quản trị
+   */
+  OAUTH_ALLOWED_HOSTS: z
+    .string()
+    .default("chatgpt.com,openai.com,claude.ai,claude.com")
+    .transform((v) => csv(v).map((h) => h.toLowerCase()))
+    .refine((v) => v.length > 0 && v.every((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h)), "tên miền sai cú pháp"),
   /** CHỈ để chạy thử trên máy: /auth/dev?email=... đăng nhập không qua Google, chỉ nhận từ 127.0.0.1 */
   DEV_LOGIN: flag,
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),

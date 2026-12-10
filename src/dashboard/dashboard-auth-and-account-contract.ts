@@ -28,7 +28,7 @@ export type MeResponse = {
 // GET  /api/mcp/info                          -> McpInfoResponse
 // GET  /api/mcp/tokens                        -> McpTokensResponse (token đang dùng, không có giá trị token)
 // POST /api/mcp/tokens  body McpCreateTokenRequest -> 200 McpCreateTokenResponse (token trả về MỘT lần) | 400
-// POST /api/mcp/tokens/:id/revoke  body {}    -> 200 { ok: true } | 404
+// POST /api/mcp/tokens/:id/revoke  body {}    -> 200 McpRevokeTokenResponse | 404
 // GET  /api/mcp/calls                         -> McpCallsResponse (nhật ký gọi gần nhất, không có nội dung)
 export type McpTokenItem = {
   id: number;
@@ -38,6 +38,8 @@ export type McpTokenItem = {
   /** null = không bao giờ hết hạn (chỉ hết khi thu hồi) */
   expiresAt: string | null;
   lastUsedAt: string | null;
+  /** Token OAuth (ChatGPT web...): tên miền ứng dụng, vd chatgpt.com; null = token tự tạo */
+  client: string | null;
 };
 export type McpInfoResponse = {
   /** Địa chỉ MCP để dán vào Claude / Gemini (vd https://zalo-mcp.dev.pebsteel.com/mcp) */
@@ -48,7 +50,9 @@ export type McpInfoResponse = {
   lifetimesDays: number[];
 };
 export type McpTokensResponse = { tokens: McpTokenItem[] };
-export type McpCreateTokenRequest = { name: string; days: number };
+/** client: chỉ gateway gửi, lúc tạo token OAuth sau trang đồng ý (tên miền ứng dụng, vd chatgpt.com) */
+export type McpCreateTokenRequest = { name: string; days: number; client?: string | null };
+export type McpRevokeTokenResponse = { ok: true; name: string; client: string | null };
 export type McpCreateTokenResponse = { token: string; item: McpTokenItem };
 export type McpCallItem = {
   at: string;

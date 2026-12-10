@@ -16,7 +16,10 @@ import {
   listOfficeIps,
   listUsers,
   log,
+  LOG_KINDS,
   nextInstanceId,
+  oauthEnabled,
+  setOauthEnabled,
   pendingRequests,
   rejectRequest,
   removeAdmin,
@@ -40,6 +43,8 @@ export type UserRow = {
   nick: string | null;
   readOnly: boolean | null;
   tokens: number | null;
+  /** Trong số token đang dùng: bao nhiêu là kết nối OAuth (ChatGPT web...) */
+  oauthTokens: number | null;
   stats: InstanceStats | null;
   createdAt: string;
 };
@@ -70,16 +75,21 @@ export function adminRoutes(o: {
   const fail = (c: Context, error: string, status: 400 | 404 | 409 | 502 = 400) => c.json({ error }, status);
 
   /** Tên nick, Chỉ đọc, số token của một người (hỏi container; container tắt thì null) */
-  async function instanceSummary(u: GatewayUser): Promise<Pick<UserRow, "nick" | "readOnly" | "tokens">> {
-    if (u.status !== "active") return { nick: null, readOnly: null, tokens: null };
+  async function instanceSummary(u: GatewayUser): Promise<Pick<UserRow, "nick" | "readOnly" | "tokens" | "oauthTokens">> {
+    if (u.status !== "active") return { nick: null, readOnly: null, tokens: null, oauthTokens: null };
     try {
       const [session, tokens] = await Promise.all([
         o.instanceCall<{ account: { displayName: string | null; readOnly: boolean } | null }>(u, "/api/session"),
-        o.instanceCall<{ tokens: unknown[] }>(u, "/api/mcp/tokens"),
+        o.instanceCall<{ tokens: Array<{ client?: string | null }> }>(u, "/api/mcp/tokens"),
       ]);
-      return { nick: session.account?.displayName ?? null, readOnly: session.account ? session.account.readOnly : null, tokens: tokens.tokens.length };
+      return {
+        nick: session.account?.displayName ?? null,
+        readOnly: session.account ? session.account.readOnly : null,
+        tokens: tokens.tokens.length,
+        oauthTokens: tokens.tokens.filter((t) => t.client).length,
+      };
     } catch {
-      return { nick: null, readOnly: null, tokens: null };
+      return { nick: null, readOnly: null, tokens: null, oauthTokens: null };
     }
   }
 
@@ -113,7 +123,18 @@ export function adminRoutes(o: {
       domains: env.ALLOWED_EMAIL_DOMAINS,
       host: host ? { memTotalBytes: host.memTotalBytes, cpus: host.cpus } : null,
       provisionerOk: host !== null,
+      oauth: oauthView(),
     });
+  });
+
+  // ---------- Kết nối OAuth (ChatGPT web) ----------
+  const oauthView = () => ({ enabled: oauthEnabled(db), url: `${env.PUBLIC_URL}/mcp-oauth`, allowedHosts: env.OAUTH_ALLOWED_HOSTS });
+  app.post("/oauth", async (c) => {
+    const b = await body(c);
+    if (typeof b.enabled !== "boolean") return fail(c, "Cần enabled: true/false");
+    setOauthEnabled(db, b.enabled);
+    audit(c, b.enabled ? "Bật kết nối OAuth (ChatGPT web)" : "Tắt kết nối OAuth (ChatGPT web): token OAuth đang có thôi dùng được");
+    return c.json(oauthView());
   });
 
   /** Tạo tài khoản: provisioner tạo container, gateway cất khóa ký (mã hóa) */
@@ -244,7 +265,7 @@ export function adminRoutes(o: {
   // ---------- Nhật ký ----------
   app.get("/log", (c) => {
     const k = c.req.query("kind");
-    const kind = (["admin", "signin", "blocked", "request"] as const).includes(k as LogKind) ? (k as LogKind) : null;
+    const kind = LOG_KINDS.includes(k as LogKind) ? (k as LogKind) : null;
     return c.json({ entries: listLog(db, kind, 200) });
   });
 

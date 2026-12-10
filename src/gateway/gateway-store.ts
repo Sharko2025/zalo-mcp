@@ -11,7 +11,8 @@ export type UserStatus = "active" | "paused";
 export type GatewayUser = { email: string; instanceId: string; status: UserStatus; secretBox: string; createdAt: string };
 export type AccountRequest = { id: number; email: string; note: string; status: "pending" | "approved" | "rejected"; reason: string | null; createdAt: string };
 export type OfficeIp = { text: string; label: string; addedAt: string };
-export type LogKind = "admin" | "signin" | "blocked" | "request";
+export type LogKind = "admin" | "signin" | "blocked" | "request" | "oauth";
+export const LOG_KINDS: readonly LogKind[] = ["admin", "signin", "blocked", "request", "oauth"];
 export type LogEntry = { at: string; kind: LogKind; actor: string | null; text: string };
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -192,4 +193,13 @@ export function getSetting(db: DatabaseSync, key: string): string | null {
 export function setSetting(db: DatabaseSync, key: string, value: string | null): void {
   if (value === null) db.prepare("DELETE FROM settings WHERE key = ?").run(key);
   else db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+}
+
+// ---------- Kết nối OAuth (ChatGPT web) ----------
+/** Mặc định bật; admin tắt thì /mcp-oauth và mọi đường OAuth ngừng ngay (token OAuth đang có thôi dùng được) */
+export function oauthEnabled(db: DatabaseSync): boolean {
+  return getSetting(db, "oauth_enabled") !== "off";
+}
+export function setOauthEnabled(db: DatabaseSync, on: boolean): void {
+  setSetting(db, "oauth_enabled", on ? "on" : "off");
 }

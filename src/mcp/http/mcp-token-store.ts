@@ -9,6 +9,11 @@ import { DatabaseSync } from "node:sqlite";
  * container; container so khớp phần còn lại. Chỉ lưu SHA-256 của cả token (token đủ ngẫu nhiên nên không cần băm chậm),
  * tra theo bản băm nên không lộ gì qua thời gian so sánh. Token chỉ trả về MỘT lần lúc tạo.
  *
+ * Hai kiểu token, mỗi kiểu chỉ dùng ở MỘT địa chỉ:
+ * - token thường (client = null): người dùng tự tạo ở Cài đặt, dùng ở `/mcp`;
+ * - token OAuth (client = tên miền ứng dụng, vd chatgpt.com): gateway tạo sau khi người dùng bấm Cho phép, dùng ở
+ *   `/mcp-oauth`. Admin tắt OAuth thì gateway đóng `/mcp-oauth`, mọi token OAuth thôi dùng được ngay.
+ *
  * Nhật ký gọi: lúc, token, phương thức / tool, kết quả, IP. Không ghi nội dung. Giữ MAX_CALL_LOG dòng gần nhất.
  */
 /** 0 = không bao giờ hết hạn (chỉ hết khi thu hồi) */
@@ -28,7 +33,12 @@ export type McpTokenRecord = {
   expiresAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** Token OAuth: tên miền ứng dụng được cấp (chatgpt.com); null = token thường */
+  client: string | null;
 };
+
+/** Địa chỉ MCP mà yêu cầu đi vào: `/mcp` (token thường) hay `/mcp-oauth` (token OAuth) */
+export type McpVia = "token" | "oauth";
 
 export type McpCallOutcome = "ok" | "tool_error" | "unauthorized" | "rate_limited" | "blocked" | "error";
 export type McpCallRecord = { at: string; tokenName: string | null; method: string; tool: string | null; outcome: McpCallOutcome; ip: string | null };
@@ -58,6 +68,8 @@ export function openInstanceDb(file: string): DatabaseSync {
       ip         TEXT
     );
   `);
+  const cols = (db.prepare("PRAGMA table_info(mcp_tokens)").all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes("client")) db.exec("ALTER TABLE mcp_tokens ADD COLUMN client TEXT");
   return db;
 }
 
@@ -76,11 +88,17 @@ const toRecord = (r: Record<string, unknown>): McpTokenRecord => ({
   expiresAt: String(r.expires_at),
   lastUsedAt: (r.last_used_at as string | null) ?? null,
   revokedAt: (r.revoked_at as string | null) ?? null,
+  client: (r.client as string | null) ?? null,
 });
 
 export type CreateTokenResult = { ok: true; token: string; record: McpTokenRecord } | { ok: false; error: string };
 
-export function createMcpToken(db: DatabaseSync, o: { instanceId: string; name: string; days: number; now: Date }): CreateTokenResult {
+export function createMcpToken(
+  db: DatabaseSync,
+  o: { instanceId: string; name: string; days: number; now: Date; client?: string | null },
+): CreateTokenResult {
+  const client = o.client?.trim().toLowerCase() || null;
+  if (client !== null && !/^[a-z0-9.-]{1,80}$/.test(client)) return { ok: false, error: "Tên miền ứng dụng không hợp lệ" };
   const name = o.name.trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) return { ok: false, error: "Tên token 1-60 ký tự" };
   if (!(TOKEN_LIFETIMES_DAYS as readonly number[]).includes(o.days)) return { ok: false, error: "Hạn dùng phải là 30 / 90 / 180 / 365 ngày hoặc không bao giờ hết hạn" };
@@ -90,9 +108,9 @@ export function createMcpToken(db: DatabaseSync, o: { instanceId: string; name: 
   const createdAt = o.now.toISOString();
   const expiresAt = o.days === 0 ? NEVER_EXPIRES : new Date(o.now.getTime() + o.days * DAY_MS).toISOString();
   const r = db
-    .prepare("INSERT INTO mcp_tokens (name, prefix, hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
-    .run(name, prefix, hashOf(token), createdAt, expiresAt);
-  return { ok: true, token, record: { id: Number(r.lastInsertRowid), name, prefix, createdAt, expiresAt, lastUsedAt: null, revokedAt: null } };
+    .prepare("INSERT INTO mcp_tokens (name, prefix, hash, created_at, expires_at, client) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(name, prefix, hashOf(token), createdAt, expiresAt, client);
+  return { ok: true, token, record: { id: Number(r.lastInsertRowid), name, prefix, createdAt, expiresAt, lastUsedAt: null, revokedAt: null, client } };
 }
 
 /** Token còn dùng được (chưa thu hồi, chưa hết hạn), mới nhất trước */
@@ -104,22 +122,28 @@ export function listMcpTokens(db: DatabaseSync, now: Date): McpTokenRecord[] {
   ).map(toRecord);
 }
 
-export type TokenCheck = { ok: true; record: McpTokenRecord } | { ok: false; reason: "malformed" | "unknown" | "revoked" | "expired" };
+export type TokenCheck =
+  | { ok: true; record: McpTokenRecord }
+  | { ok: false; reason: "malformed" | "unknown" | "revoked" | "expired" | "wrong_address" };
 
-/** Kiểm token; đúng thì ghi lần dùng cuối */
-export function verifyMcpToken(db: DatabaseSync, token: string, instanceId: string, now: Date): TokenCheck {
+/** Kiểm token (đúng kiểu cho địa chỉ `via`); đúng thì ghi lần dùng cuối */
+export function verifyMcpToken(db: DatabaseSync, token: string, instanceId: string, now: Date, via: McpVia = "token"): TokenCheck {
   if (tokenInstanceId(token) !== instanceId) return { ok: false, reason: "malformed" };
   const row = db.prepare("SELECT * FROM mcp_tokens WHERE hash = ?").get(hashOf(token)) as Record<string, unknown> | undefined;
   if (!row) return { ok: false, reason: "unknown" };
   const record = toRecord(row);
   if (record.revokedAt) return { ok: false, reason: "revoked" };
   if (record.expiresAt <= now.toISOString()) return { ok: false, reason: "expired" };
+  if ((record.client === null) !== (via === "token")) return { ok: false, reason: "wrong_address" };
   db.prepare("UPDATE mcp_tokens SET last_used_at = ? WHERE id = ?").run(now.toISOString(), record.id);
   return { ok: true, record: { ...record, lastUsedAt: now.toISOString() } };
 }
 
-export function revokeMcpToken(db: DatabaseSync, id: number, now: Date): boolean {
-  return Number(db.prepare("UPDATE mcp_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").run(now.toISOString(), id).changes) > 0;
+/** Thu hồi; trả bản ghi đã thu hồi (để báo tên / kiểu), null nếu không có hoặc đã thu hồi */
+export function revokeMcpToken(db: DatabaseSync, id: number, now: Date): McpTokenRecord | null {
+  const changed = Number(db.prepare("UPDATE mcp_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").run(now.toISOString(), id).changes) > 0;
+  if (!changed) return null;
+  return toRecord(db.prepare("SELECT * FROM mcp_tokens WHERE id = ?").get(id) as Record<string, unknown>);
 }
 
 export function recordMcpCall(db: DatabaseSync, call: McpCallRecord & { tokenId: number | null }): void {

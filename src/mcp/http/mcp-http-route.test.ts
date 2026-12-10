@@ -36,15 +36,17 @@ function setup(o: { readOnly?: boolean; callsPerMinute?: number } = {}) {
     await client.connect(transport);
     return client;
   };
-  const rawPost = (token: string | null) =>
+  const rawPost = (token: string | null, path = "/mcp") =>
     app.fetch(
-      new Request("http://zmcp-u3:3210/mcp", {
+      new Request(`http://zmcp-u3:3210${path}`, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
       }),
     );
-  return { instanceDb, token: created.token, tokenId: created.record.id, connect, rawPost, setIp: (v: string) => (ip = v) };
+  const oauth = createMcpToken(instanceDb, { instanceId: "u3", name: "ChatGPT web", days: 90, now: NOW, client: "chatgpt.com" });
+  assert.ok(oauth.ok);
+  return { instanceDb, token: created.token, oauthToken: oauth.token, tokenId: created.record.id, connect, rawPost, setIp: (v: string) => (ip = v) };
 }
 
 describe("MCP qua HTTP (/mcp)", () => {
@@ -96,5 +98,18 @@ describe("MCP qua HTTP (/mcp)", () => {
     assert.equal((await s.rawPost(s.token)).status, 200);
     assert.equal((await s.rawPost(s.token)).status, 200);
     assert.equal((await s.rawPost(s.token)).status, 429);
+  });
+
+  it("/mcp-oauth chỉ nhận token OAuth, /mcp chỉ nhận token thường; dán nhầm địa chỉ không làm khóa IP", async () => {
+    const s = setup();
+    assert.equal((await s.rawPost(s.oauthToken, "/mcp-oauth")).status, 200);
+    for (let i = 0; i < 4; i += 1) {
+      const wrong = await s.rawPost(s.token, "/mcp-oauth");
+      assert.equal(wrong.status, 401);
+      assert.match(((await wrong.json()) as { error: string }).error, /\/mcp,/);
+      assert.equal((await s.rawPost(s.oauthToken, "/mcp")).status, 401);
+    }
+    assert.equal((await s.rawPost(s.token)).status, 200, "IP không bị chặn vì dán nhầm địa chỉ");
+    assert.equal(listMcpCalls(s.instanceDb, 30).find((c) => c.outcome === "ok" && c.tokenName === "ChatGPT web")?.method, "tools/list");
   });
 });

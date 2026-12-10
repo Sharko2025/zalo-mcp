@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminPage } from "./admin-page";
 import { api, fmtTime, type DeniedReason, type Me } from "./api";
+import { OAuthConsentPage, OAuthErrorPage, oauthAppFromNext } from "./oauth-pages";
+import { BtnLabel, Card, Center, Logo, SignOut, Soft, Title } from "./ui";
 
 /**
  * Trang của zalo-gateway, theo mockup: Đăng nhập bằng Google · Không có quyền · Chưa có tài khoản (gửi yêu cầu) · Đang tạm
@@ -17,6 +19,7 @@ export function App() {
   useEffect(() => void reload(), []);
 
   const path = window.location.pathname;
+  if (path.startsWith("/gw/oauth/error")) return <OAuthErrorPage />;
   if (error) return <Center><Card><p className="text-[14px] text-red-700">{error}</p></Card></Center>;
   if (!me) return <Center><p className="text-[14px] text-ink-soft">Đang tải... · <span lang="en">Loading...</span></p></Center>;
   if (path.startsWith("/admin")) {
@@ -35,6 +38,10 @@ export function App() {
       );
     return <AdminPage me={me.email} />;
   }
+  if (path.startsWith("/gw/oauth/consent")) {
+    if (!me.signedIn) return <SignIn next={`${path}${window.location.search}`} />;
+    return <OAuthConsentPage email={me.email} />;
+  }
   if (!me.signedIn) {
     if (path.startsWith("/gw/denied") && me.flash) return <Denied reason={me.flash.reason} email={me.flash.email} />;
     return <SignIn next={new URLSearchParams(window.location.search).get("next") ?? "/"} />;
@@ -46,67 +53,48 @@ export function App() {
   return <AccountState me={me} onChange={() => void reload()} />;
 }
 
-function Center({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-screen items-center justify-center p-6">{children}</div>;
-}
-function Card({ children }: { children: ReactNode }) {
-  return <div className="card flex w-full max-w-[380px] flex-col gap-3.5 p-7 text-center">{children}</div>;
-}
-/** Song ngữ: tiếng Việt trước, tiếng Anh nhỏ hơn ngay dưới */
-function Title({ vi, en }: { vi: ReactNode; en: ReactNode }) {
-  return (
-    <div>
-      <h1 className="m-0 text-[18px] font-bold">{vi}</h1>
-      <p className="m-0 mt-0.5 text-[14px] font-semibold text-ink-soft" lang="en">
-        {en}
-      </p>
-    </div>
-  );
-}
-function Soft({ vi, en }: { vi: ReactNode; en: ReactNode }) {
-  return (
-    <div>
-      <p className="m-0 text-[13.5px] leading-relaxed text-[#33405a]">{vi}</p>
-      <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-ink-soft" lang="en">
-        {en}
-      </p>
-    </div>
-  );
-}
-function BtnLabel({ vi, en }: { vi: string; en: string }) {
-  return (
-    <span className="flex flex-col items-center leading-tight">
-      <span>{vi}</span>
-      <span className="text-[11.5px] font-medium opacity-80" lang="en">
-        {en}
-      </span>
-    </span>
-  );
-}
-function Logo() {
-  return <img src="/gw/app-logo.png" alt="" className="h-14 w-14 self-center" />;
-}
-function SignOut() {
-  return (
-    <a className="text-[12.5px] text-zalo-600 hover:underline" href="/auth/logout">
-      Đăng xuất Google · <span lang="en">Sign out of Google</span>
-    </a>
-  );
-}
-
 function SignIn({ next }: { next: string }) {
+  const app = oauthAppFromNext(next);
   return (
     <Center>
       <Card>
+        {app && (
+          <p className="m-0 rounded-lg bg-zalo-50 px-3 py-2 text-[13px] text-zalo-600">
+            <b>
+              {app.name} ({app.host})
+            </b>{" "}
+            đang xin kết nối kho Zalo · <span lang="en">{app.name} is requesting access</span>
+          </p>
+        )}
         <Logo />
-        <h1 className="m-0 text-[20px] font-bold">Zalo MCP</h1>
-        <Soft vi="Tin nhắn Zalo và kết nối AI cho nhân viên Pebsteel" en="Zalo messages and AI connections for Pebsteel staff" />
+        {app ? (
+          <>
+            <Title vi={`Đăng nhập để kết nối ${app.name}`} en={`Sign in to connect ${app.name}`} />
+            <Soft
+              vi="Đăng nhập bằng email công ty. Sau đó bạn sẽ thấy trang xác nhận quyền."
+              en="Sign in with your company email. You will then see the permission page."
+            />
+          </>
+        ) : (
+          <>
+            <h1 className="m-0 text-[20px] font-bold">Zalo MCP</h1>
+            <Soft vi="Tin nhắn Zalo và kết nối AI cho nhân viên Pebsteel" en="Zalo messages and AI connections for Pebsteel staff" />
+          </>
+        )}
         <a className="btn h-auto min-h-12 py-1.5 text-[15px]" href={`/auth/login?next=${encodeURIComponent(next)}`}>
           <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-line text-[13px] font-bold">G</span>
           <BtnLabel vi="Đăng nhập bằng Google" en="Sign in with Google" />
         </a>
         <p className="m-0 text-[12px] text-ink-soft">
-          Dùng tài khoản email công ty · <span lang="en">Use your company account</span>
+          {app ? (
+            <>
+              Bước 1/2: đăng nhập · Bước 2/2: cho phép · <span lang="en">Step 1 of 2: sign in · Step 2 of 2: allow</span>
+            </>
+          ) : (
+            <>
+              Dùng tài khoản email công ty · <span lang="en">Use your company account</span>
+            </>
+          )}
         </p>
       </Card>
     </Center>
@@ -156,6 +144,8 @@ function AccountState({ me, onChange }: { me: Extract<Me, { signedIn: true }>; o
     }
   };
   const who = <b className="text-ink">{me.email}</b>;
+  /** Đến từ luồng OAuth (ChatGPT web xin kết nối) */
+  const forApp = new URLSearchParams(window.location.search).get("app");
 
   if (me.account?.status === "paused") {
     return (
@@ -201,10 +191,17 @@ function AccountState({ me, onChange }: { me: Extract<Me, { signedIn: true }>; o
             </p>
           </div>
         ) : null}
-        <Soft
-          vi={<>{who} chưa có tài khoản. Gửi yêu cầu, IT duyệt xong là dùng được.</>}
-          en={<><b>{me.email}</b> does not have an account. Send a request; you can use it once IT approves.</>}
-        />
+        {forApp ? (
+          <Soft
+            vi={<>{forApp} cần một kho Zalo của {who} để kết nối. Gửi yêu cầu, IT duyệt xong bạn kết nối lại từ {forApp}.</>}
+            en={<>Request an account; once IT approves it, connect again from {forApp}.</>}
+          />
+        ) : (
+          <Soft
+            vi={<>{who} chưa có tài khoản. Gửi yêu cầu, IT duyệt xong là dùng được.</>}
+            en={<><b>{me.email}</b> does not have an account. Send a request; you can use it once IT approves.</>}
+          />
+        )}
         <label className="sr-only" htmlFor="note">
           Ghi chú cho IT / Note for IT
         </label>

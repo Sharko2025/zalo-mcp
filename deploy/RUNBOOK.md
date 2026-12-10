@@ -66,6 +66,19 @@ Hoàn tác: xóa link trong `sites-enabled`, `nginx -t`, `reload`.
 - `https://zalo-mcp.dev.pebsteel.com/healthz` trả 200, chứng chỉ hợp lệ, có header HSTS.
 - Từ IP không phải văn phòng: trang web trả 403; `/mcp` trả 401 (không giới hạn IP, cần token).
 - Từ văn phòng: trang đăng nhập Google.
+- OAuth (ChatGPT web): `/.well-known/oauth-protected-resource/mcp-oauth` trả 200 có `authorization_servers`;
+  `/.well-known/oauth-protected-resource/mcp` KHÔNG có `authorization_servers`; `/.well-known/oauth-authorization-server`
+  ở gốc trả 404 (để Claude Desktop vẫn nhận `/mcp` là API key).
+
+## Kết nối OAuth (ChatGPT web)
+
+- Hai địa chỉ: `/mcp` (token tự tạo) và `/mcp-oauth` (token cấp qua OAuth). Mỗi loại token chỉ dùng ở địa chỉ của nó.
+- Công khai (không giới hạn IP): `/mcp-oauth`, `/oauth/token`, `/oauth/register`, các `/.well-known`. Trang cấp quyền
+  `/oauth/authorize` và trang đồng ý: chỉ IP văn phòng + đăng nhập Google.
+- Ứng dụng được phép: `OAUTH_ALLOWED_HOSTS` trong `.env.gateway` (mặc định chatgpt.com, openai.com, claude.ai, claude.com).
+- Bật / tắt: Quản trị › Hệ thống & Email › Kết nối OAuth. Tắt là mọi token OAuth thôi dùng được ngay; `/mcp` không ảnh hưởng.
+- Nhật ký: Quản trị › Nhật ký › OAuth (liên kết, từ chối, thu hồi, chặn ứng dụng lạ).
+- nginx: `location ~ ^/mcp(-oauth)?$` không đệm, chờ 15 phút như `/mcp` (deploy/nginx-zalo-mcp.conf).
 
 ## Cập nhật phiên bản
 

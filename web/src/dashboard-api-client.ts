@@ -153,6 +153,17 @@ export const api = {
   markAllThreadsRead: () => post<MarkAllReadResponse>("/api/threads/read-all"),
   // Kết nối AI (MCP qua HTTPS)
   mcpInfo: () => request<McpInfoResponse>("/api/mcp/info"),
+  /** Chỉ khi chạy sau gateway: kết nối OAuth (ChatGPT web) có bật không, địa chỉ nào. Không có gateway thì null */
+  oauthInfo: async (): Promise<{ enabled: boolean; url: string } | null> => {
+    try {
+      const res = await fetch("/gw/api/oauth/info", { credentials: "same-origin" });
+      if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return null;
+      const j = (await res.json()) as { enabled?: unknown; url?: unknown };
+      return typeof j.enabled === "boolean" && typeof j.url === "string" ? { enabled: j.enabled, url: j.url } : null;
+    } catch {
+      return null;
+    }
+  },
   mcpTokens: () => request<McpTokensResponse>("/api/mcp/tokens"),
   mcpCreateToken: (name: string, days: number) => post<McpCreateTokenResponse>("/api/mcp/tokens", { name, days }),
   mcpRevokeToken: (id: number) => post<{ ok: true }>(`/api/mcp/tokens/${id}/revoke`),

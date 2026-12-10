@@ -3,8 +3,9 @@ import type { EmailSettingsView } from "../../src/gateway/gateway-mailer";
 import type { AccountRequest, LogEntry, OfficeIp } from "../../src/gateway/gateway-store";
 
 import type { DeniedReason } from "../../src/gateway/gateway-app";
+import type { ConsentInfo, OAuthErrorReason } from "../../src/gateway/oauth-routes";
 
-export type { UserRow, EmailSettingsView, AccountRequest, LogEntry, OfficeIp, DeniedReason };
+export type { UserRow, EmailSettingsView, AccountRequest, LogEntry, OfficeIp, DeniedReason, ConsentInfo, OAuthErrorReason };
 
 export type Me =
   | { signedIn: false; flash: { reason: DeniedReason; email: string | null } | null }
@@ -28,7 +29,10 @@ export type Overview = {
   domains: string[];
   host: { memTotalBytes: number; cpus: number } | null;
   provisionerOk: boolean;
+  oauth: OAuthAdminView;
 };
+export type OAuthAdminView = { enabled: boolean; url: string; allowedHosts: string[] };
+export type ConsentResult = { redirect: string; tokenName?: string; expiresAt?: string | null };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { credentials: "same-origin", ...init, headers: { "content-type": "application/json", ...init.headers } });
@@ -58,6 +62,9 @@ export const api = {
     post<EmailSettingsView>("/gw/api/admin/email", b),
   testEmail: () => post<EmailSettingsView>("/gw/api/admin/email/test"),
   clearEmail: () => post<EmailSettingsView>("/gw/api/admin/email/clear"),
+  setOauth: (enabled: boolean) => post<OAuthAdminView>("/gw/api/admin/oauth", { enabled }),
+  consent: (r: string) => request<ConsentInfo>(`/gw/api/oauth/consent?r=${enc(r)}`),
+  answerConsent: (r: string, allow: boolean, days: number) => post<ConsentResult>("/gw/api/oauth/consent", { r, allow, days }),
 };
 
 export const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
