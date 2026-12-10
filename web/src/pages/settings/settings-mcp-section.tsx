@@ -231,7 +231,7 @@ function CreateTokenForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-        Hết hạn sau
+        Hạn dùng
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
@@ -239,7 +239,7 @@ function CreateTokenForm({
         >
           {lifetimes.map((d) => (
             <option key={d} value={d}>
-              {d === 0 ? "Không bao giờ" : d === 365 ? "1 năm" : `${d} ngày`}
+              {d === 0 ? "Không hết hạn" : d === 365 ? "1 năm" : `${d} ngày`}
             </option>
           ))}
         </select>
