@@ -4,9 +4,19 @@
  */
 export type McpClientId = "claude-code" | "claude-ai" | "gemini-cli" | "antigravity";
 
+/** Thứ tự tab: Claude.ai / Claude Desktop trước (đa số người dùng), chọn sẵn sau khi tạo token. `hint` nhiều dòng = các bước */
 export const MCP_CLIENTS: Array<{ id: McpClientId; label: string; hint: string }> = [
+  {
+    id: "claude-ai",
+    label: "Claude.ai / Claude Desktop",
+    hint:
+      "1. Mở Settings › Plugins.\n" +
+      "2. Lần đầu chưa thấy nút Add: bấm Browse plugins (cuối danh sách) để mở trang Plugins. Từ lần sau nút Add có sẵn.\n" +
+      "3. Trên trang Plugins: Add ▾ › Add custom connector.\n" +
+      "4. Điền Name và URL như dưới; ở phần Request headers thêm header Authorization với giá trị Bearer + token.\n" +
+      "5. Bấm Add, rồi Connect.",
+  },
   { id: "claude-code", label: "Claude Code", hint: "Chạy một lần trong terminal:" },
-  { id: "claude-ai", label: "Claude.ai / Claude Desktop", hint: "Settings › Connectors › Add custom connector, phần Request headers:" },
   { id: "gemini-cli", label: "Gemini CLI", hint: "Thêm vào ~/.gemini/settings.json:" },
   { id: "antigravity", label: "Antigravity", hint: "Thêm vào ~/.gemini/config/mcp_config.json:" },
 ];

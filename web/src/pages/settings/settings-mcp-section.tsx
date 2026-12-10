@@ -258,7 +258,7 @@ function CreateTokenForm({
 
 /** Token vừa tạo: hiện một lần, kèm đoạn cấu hình cho từng ứng dụng AI */
 function CreatedTokenCard({ url, token, name, onDone }: { url: string; token: string; name: string; onDone: () => void }) {
-  const [client, setClient] = useState<McpClientId>("claude-code");
+  const [client, setClient] = useState<McpClientId>("claude-ai");
   const current = MCP_CLIENTS.find((c) => c.id === client) ?? MCP_CLIENTS[0]!;
   const snippet = mcpClientSnippet(client, url, token);
   return (
@@ -287,7 +287,7 @@ function CreatedTokenCard({ url, token, name, onDone }: { url: string; token: st
           </button>
         ))}
       </div>
-      <p className="mb-1.5 text-[12.5px] text-ink-soft">{current.hint}</p>
+      <p className="mb-1.5 whitespace-pre-line text-[12.5px] leading-relaxed text-ink-soft">{current.hint}</p>
       <div className="relative">
         <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-tile p-3 pr-20 text-[12.5px] leading-relaxed text-ink">{snippet}</pre>
         <button type="button" onClick={() => void copy(snippet)} className={`absolute right-2 top-2 ${btnClass("secondary", "sm")}`}>
