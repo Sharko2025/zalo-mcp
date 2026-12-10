@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
-import { createMcpToken, listMcpCalls, listMcpTokens, revokeMcpToken, TOKEN_LIFETIMES_DAYS, type McpTokenRecord } from "../../mcp/http/mcp-token-store.js";
+import { createMcpToken, listMcpCalls, listMcpTokens, NEVER_EXPIRES, revokeMcpToken, TOKEN_LIFETIMES_DAYS, type McpTokenRecord } from "../../mcp/http/mcp-token-store.js";
 import type { McpCallsResponse, McpCreateTokenRequest, McpCreateTokenResponse, McpInfoResponse, McpTokenItem, McpTokensResponse } from "../dashboard-api-contract.js";
 
 const toItem = (r: McpTokenRecord): McpTokenItem => ({
@@ -8,7 +8,7 @@ const toItem = (r: McpTokenRecord): McpTokenItem => ({
   name: r.name,
   prefix: r.prefix,
   createdAt: r.createdAt,
-  expiresAt: r.expiresAt,
+  expiresAt: r.expiresAt === NEVER_EXPIRES ? null : r.expiresAt,
   lastUsedAt: r.lastUsedAt,
 });
 

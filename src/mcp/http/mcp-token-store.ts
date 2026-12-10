@@ -11,7 +11,10 @@ import { DatabaseSync } from "node:sqlite";
  *
  * Nhật ký gọi: lúc, token, phương thức / tool, kết quả, IP. Không ghi nội dung. Giữ MAX_CALL_LOG dòng gần nhất.
  */
-export const TOKEN_LIFETIMES_DAYS = [30, 90, 180, 365] as const;
+/** 0 = không bao giờ hết hạn (chỉ hết khi thu hồi) */
+export const TOKEN_LIFETIMES_DAYS = [30, 90, 180, 365, 0] as const;
+/** Mốc hết hạn của token "không bao giờ hết hạn" (cột expires_at bắt buộc có giá trị) */
+export const NEVER_EXPIRES = "9999-12-31T23:59:59.999Z";
 export const MAX_ACTIVE_TOKENS = 20;
 export const MAX_CALL_LOG = 2000;
 const DAY_MS = 86_400_000;
@@ -80,12 +83,12 @@ export type CreateTokenResult = { ok: true; token: string; record: McpTokenRecor
 export function createMcpToken(db: DatabaseSync, o: { instanceId: string; name: string; days: number; now: Date }): CreateTokenResult {
   const name = o.name.trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) return { ok: false, error: "Tên token 1-60 ký tự" };
-  if (!(TOKEN_LIFETIMES_DAYS as readonly number[]).includes(o.days)) return { ok: false, error: `Hạn dùng phải là ${TOKEN_LIFETIMES_DAYS.join(" / ")} ngày` };
+  if (!(TOKEN_LIFETIMES_DAYS as readonly number[]).includes(o.days)) return { ok: false, error: "Hạn dùng phải là 30 / 90 / 180 / 365 ngày hoặc không bao giờ hết hạn" };
   if (listMcpTokens(db, o.now).length >= MAX_ACTIVE_TOKENS) return { ok: false, error: `Tối đa ${MAX_ACTIVE_TOKENS} token đang dùng - thu hồi bớt token cũ` };
   const token = `zmcp_${o.instanceId}_${randomBytes(32).toString("base64url")}`;
   const prefix = `${token.slice(0, `zmcp_${o.instanceId}_`.length + 4)}…`;
   const createdAt = o.now.toISOString();
-  const expiresAt = new Date(o.now.getTime() + o.days * DAY_MS).toISOString();
+  const expiresAt = o.days === 0 ? NEVER_EXPIRES : new Date(o.now.getTime() + o.days * DAY_MS).toISOString();
   const r = db
     .prepare("INSERT INTO mcp_tokens (name, prefix, hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
     .run(name, prefix, hashOf(token), createdAt, expiresAt);

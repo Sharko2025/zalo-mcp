@@ -6,6 +6,7 @@ import {
   listMcpTokens,
   MAX_ACTIVE_TOKENS,
   MAX_CALL_LOG,
+  NEVER_EXPIRES,
   openInstanceDb,
   recordMcpCall,
   revokeMcpToken,
@@ -49,6 +50,17 @@ describe("token MCP", () => {
     assert.equal(revokeMcpToken(db, r.record.id, later(2)), false);
     assert.equal(reason(r.token), "revoked");
     assert.deepEqual(listMcpTokens(db, later(3)), []);
+  });
+
+  it("không bao giờ hết hạn: vẫn dùng được sau nhiều năm; thu hồi thì hết", () => {
+    const db = openInstanceDb(":memory:");
+    const r = createMcpToken(db, { instanceId: "u3", name: "Claude.ai", days: 0, now: NOW });
+    assert.ok(r.ok);
+    assert.equal(r.record.expiresAt, NEVER_EXPIRES);
+    assert.equal(verifyMcpToken(db, r.token, "u3", later(365 * 50)).ok, true);
+    assert.equal(listMcpTokens(db, later(365 * 50)).length, 1);
+    revokeMcpToken(db, r.record.id, later(1));
+    assert.equal(verifyMcpToken(db, r.token, "u3", later(2)).ok, false);
   });
 
   it(`kiểm đầu vào: tên, hạn dùng; tối đa ${MAX_ACTIVE_TOKENS} token đang dùng`, () => {
