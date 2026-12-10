@@ -50,7 +50,7 @@ describe("chế độ gateway (DEPLOY_MODE=gateway)", () => {
   it("Kết nối AI: địa chỉ MCP theo PUBLIC_URL; tạo token (trả một lần), danh sách không lộ token, dùng được ở /mcp, thu hồi xong 401", async () => {
     const h = await gatewaySetup();
     const info = (await (await h.as(OWNER, "/api/mcp/info")).json()) as McpInfoResponse;
-    assert.deepEqual(info, { url: "https://zalo-mcp.dev.pebsteel.com/mcp", readOnly: false, lifetimesDays: [30, 90, 180, 365] });
+    assert.deepEqual(info, { url: "https://zalo-mcp.dev.pebsteel.com/mcp", readOnly: false, lifetimesDays: [30, 90, 180, 365, 0] });
 
     assert.equal((await h.as(OWNER, "/api/mcp/tokens", h.json({ name: "x", days: 7 }))).status, 400);
     const created = (await (await h.as(OWNER, "/api/mcp/tokens", h.json({ name: "Claude Code", days: 90 }))).json()) as McpCreateTokenResponse;

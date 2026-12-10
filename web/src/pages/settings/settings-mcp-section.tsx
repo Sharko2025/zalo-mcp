@@ -131,7 +131,7 @@ export function McpConnectionSection() {
                         <td className="px-2 py-2.5 font-medium text-ink">{t.name}</td>
                         <td className="px-2 py-2.5 font-mono text-[12.5px] text-ink-soft">{t.prefix}</td>
                         <td className="px-2 py-2.5 text-ink-soft">{t.lastUsedAt ? formatDateTime(t.lastUsedAt, tz) : "chưa dùng"}</td>
-                        <td className="px-2 py-2.5 text-ink-soft">{formatDateTime(t.expiresAt, tz)}</td>
+                        <td className="px-2 py-2.5 text-ink-soft">{t.expiresAt ? formatDateTime(t.expiresAt, tz) : "Không hết hạn"}</td>
                         <td className="px-2 py-2.5 text-right">
                           <button type="button" onClick={() => void revoke(t)} className={btnClass("secondary", "sm")}>
                             Thu hồi
@@ -239,7 +239,7 @@ function CreateTokenForm({
         >
           {lifetimes.map((d) => (
             <option key={d} value={d}>
-              {d === 365 ? "1 năm" : `${d} ngày`}
+              {d === 0 ? "Không bao giờ" : d === 365 ? "1 năm" : `${d} ngày`}
             </option>
           ))}
         </select>
@@ -247,6 +247,11 @@ function CreateTokenForm({
       <button type="submit" disabled={busy || name.trim() === ""} className={btnClass("primary", "sm")}>
         {busy ? "Đang tạo..." : "Tạo token"}
       </button>
+      {days === 0 && (
+        <p className="m-0 basis-full text-right text-[12.5px] text-amber-700 dark:text-amber-300">
+          Token không tự hết hạn: nhớ thu hồi khi không dùng nữa.
+        </p>
+      )}
     </form>
   );
 }

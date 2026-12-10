@@ -21,7 +21,7 @@ export function mcpClientSnippet(client: McpClientId, url: string, token: string
     case "claude-code":
       return `claude mcp add --transport http ${SERVER_NAME} ${url} \\\n  --header "Authorization: Bearer ${t}"`;
     case "claude-ai":
-      return `Name:   Zalo MCP\nURL:    ${url}\nHeader: Authorization = Bearer ${t}`;
+      return `Name:   Pebsteel Zalo MCP\nURL:    ${url}\nHeader: Authorization = Bearer ${t}`;
     case "gemini-cli":
       return json("httpUrl");
     case "antigravity":

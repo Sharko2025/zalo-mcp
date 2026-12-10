@@ -35,7 +35,8 @@ export type McpTokenItem = {
   name: string;
   prefix: string;
   createdAt: string;
-  expiresAt: string;
+  /** null = không bao giờ hết hạn (chỉ hết khi thu hồi) */
+  expiresAt: string | null;
   lastUsedAt: string | null;
 };
 export type McpInfoResponse = {
@@ -43,6 +44,7 @@ export type McpInfoResponse = {
   url: string;
   /** Nick đang dùng ở chế độ Chỉ đọc (AI chỉ đọc được); null khi chưa có nick */
   readOnly: boolean | null;
+  /** Hạn dùng chọn được (ngày); 0 = không bao giờ hết hạn */
   lifetimesDays: number[];
 };
 export type McpTokensResponse = { tokens: McpTokenItem[] };
