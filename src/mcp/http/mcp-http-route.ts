@@ -42,7 +42,7 @@ export function mcpHttpRoute(o: {
     const ip = o.clientIp(c);
     const { method, tool } = await describeRequest(c);
     const log = (outcome: McpCallOutcome, token: { id: number; name: string } | null = null) =>
-      recordMcpCall(o.instanceDb, { at: at.toISOString(), tokenId: token?.id ?? null, tokenName: token?.name ?? null, method, tool, outcome, ip });
+      recordMcpCall(o.instanceDb, { at: at.toISOString(), tokenId: token?.id ?? null, tokenName: token?.name ?? null, method, tool, outcome, ip, via });
 
     const blocked = ip ? failures.blockedMs(ip, at.getTime()) : 0;
     if (blocked > 0) {
