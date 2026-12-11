@@ -111,10 +111,11 @@ describe("token MCP", () => {
   it(`nhật ký gọi: mới nhất trước, chỉ giữ ${MAX_CALL_LOG} dòng`, () => {
     const db = openInstanceDb(":memory:");
     for (let i = 0; i < MAX_CALL_LOG + 5; i += 1) {
-      recordMcpCall(db, { at: `t${i}`, tokenId: 1, tokenName: "a", method: "tools/call", tool: `tool${i}`, outcome: "ok", ip: "1.2.3.4" });
+      recordMcpCall(db, { at: `t${i}`, tokenId: 1, tokenName: "a", method: "tools/call", tool: `tool${i}`, outcome: "ok", ip: "1.2.3.4", via: i % 2 ? "oauth" : "token" });
     }
     const calls = listMcpCalls(db, 3);
     assert.deepEqual(calls.map((c) => c.tool), [`tool${MAX_CALL_LOG + 4}`, `tool${MAX_CALL_LOG + 3}`, `tool${MAX_CALL_LOG + 2}`]);
+    assert.deepEqual(calls.map((c) => c.via), ["token", "oauth", "token"]);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM mcp_calls").get() as { n: number }).n, MAX_CALL_LOG);
   });
 });

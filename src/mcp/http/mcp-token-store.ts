@@ -41,7 +41,16 @@ export type McpTokenRecord = {
 export type McpVia = "token" | "oauth";
 
 export type McpCallOutcome = "ok" | "tool_error" | "unauthorized" | "rate_limited" | "blocked" | "error";
-export type McpCallRecord = { at: string; tokenName: string | null; method: string; tool: string | null; outcome: McpCallOutcome; ip: string | null };
+export type McpCallRecord = {
+  at: string;
+  tokenName: string | null;
+  method: string;
+  tool: string | null;
+  outcome: McpCallOutcome;
+  ip: string | null;
+  /** Địa chỉ đi vào: /mcp (token) hay /mcp-oauth (OAuth); null với dòng ghi trước khi có cột này */
+  via: McpVia | null;
+};
 
 export function openInstanceDb(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
@@ -70,6 +79,8 @@ export function openInstanceDb(file: string): DatabaseSync {
   `);
   const cols = (db.prepare("PRAGMA table_info(mcp_tokens)").all() as Array<{ name: string }>).map((c) => c.name);
   if (!cols.includes("client")) db.exec("ALTER TABLE mcp_tokens ADD COLUMN client TEXT");
+  const callCols = (db.prepare("PRAGMA table_info(mcp_calls)").all() as Array<{ name: string }>).map((c) => c.name);
+  if (!callCols.includes("via")) db.exec("ALTER TABLE mcp_calls ADD COLUMN via TEXT");
   return db;
 }
 
@@ -147,7 +158,7 @@ export function revokeMcpToken(db: DatabaseSync, id: number, now: Date): McpToke
 }
 
 export function recordMcpCall(db: DatabaseSync, call: McpCallRecord & { tokenId: number | null }): void {
-  db.prepare("INSERT INTO mcp_calls (at, token_id, token_name, method, tool, outcome, ip) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO mcp_calls (at, token_id, token_name, method, tool, outcome, ip, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
     call.at,
     call.tokenId,
     call.tokenName,
@@ -155,12 +166,13 @@ export function recordMcpCall(db: DatabaseSync, call: McpCallRecord & { tokenId:
     call.tool?.slice(0, 60) ?? null,
     call.outcome,
     call.ip?.slice(0, 64) ?? null,
+    call.via,
   );
   db.prepare(`DELETE FROM mcp_calls WHERE id <= (SELECT MAX(id) FROM mcp_calls) - ${MAX_CALL_LOG}`).run();
 }
 
 export function listMcpCalls(db: DatabaseSync, limit: number): McpCallRecord[] {
-  return (db.prepare("SELECT at, token_name, method, tool, outcome, ip FROM mcp_calls ORDER BY id DESC LIMIT ?").all(limit) as Array<
+  return (db.prepare("SELECT at, token_name, method, tool, outcome, ip, via FROM mcp_calls ORDER BY id DESC LIMIT ?").all(limit) as Array<
     Record<string, unknown>
   >).map((r) => ({
     at: String(r.at),
@@ -169,5 +181,6 @@ export function listMcpCalls(db: DatabaseSync, limit: number): McpCallRecord[] {
     tool: (r.tool as string | null) ?? null,
     outcome: r.outcome as McpCallOutcome,
     ip: (r.ip as string | null) ?? null,
+    via: r.via === "oauth" || r.via === "token" ? r.via : null,
   }));
 }

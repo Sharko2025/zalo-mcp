@@ -110,6 +110,10 @@ describe("MCP qua HTTP (/mcp)", () => {
       assert.equal((await s.rawPost(s.oauthToken, "/mcp")).status, 401);
     }
     assert.equal((await s.rawPost(s.token)).status, 200, "IP không bị chặn vì dán nhầm địa chỉ");
-    assert.equal(listMcpCalls(s.instanceDb, 30).find((c) => c.outcome === "ok" && c.tokenName === "ChatGPT web")?.method, "tools/list");
+    const calls = listMcpCalls(s.instanceDb, 30);
+    assert.equal(calls.find((c) => c.outcome === "ok" && c.tokenName === "ChatGPT web")?.method, "tools/list");
+    assert.equal(calls.find((c) => c.tokenName === "ChatGPT web")?.via, "oauth");
+    assert.equal(calls.find((c) => c.tokenName === "Claude Code")?.via, "token");
+    assert.ok(calls.some((c) => c.outcome === "unauthorized" && c.via === "oauth"), "lượt gọi sai cũng biết đi vào địa chỉ nào");
   });
 });

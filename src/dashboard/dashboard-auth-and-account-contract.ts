@@ -61,6 +61,8 @@ export type McpCallItem = {
   tool: string | null;
   outcome: "ok" | "tool_error" | "unauthorized" | "rate_limited" | "blocked" | "error";
   ip: string | null;
+  /** Đi vào /mcp-oauth (① OAuth) hay /mcp (② token); null = dòng cũ */
+  via: "oauth" | "token" | null;
 };
 export type McpCallsResponse = { calls: McpCallItem[] };
 
