@@ -154,10 +154,10 @@ Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Th
   không báo "đang soạn"; lỗi trong `fail` -> đánh hỏng + bật kill switch. API này chỉ chuyển tiếp chữ, nên tin
   ảnh đi đường gửi file: mục mang `files_json` trỏ tới ảnh trong thư mục media, daemon tải lên lại (`sendFilesThenText`, chú
   thích đi sau ảnh); ảnh phải đã tải về kho. Ảnh cùng album gộp một mục, tối đa 10 ảnh. Chưa chuyển video, file, sticker.
-- **Báo "đã xem"** (nút "Đồng bộ đã đọc sang điện thoại" ở Cài đặt > Đồng bộ, theo nick, TẮT mặc định, lưu trong `meta`): đánh dấu đã đọc (mở hội thoại lúc tab đang hiện, menu ⋯, "tất cả đã đọc") ghi `threads.seen_requested_at`
+- **Báo "đã xem"** (nút "Đồng bộ đã đọc sang điện thoại" ở Cài đặt > Đồng bộ, theo nick, BẬT mặc định, lưu trong `meta`): đánh dấu đã đọc (mở hội thoại lúc tab đang hiện, menu ⋯, "tất cả đã đọc") ghi `threads.seen_requested_at`
   (migration 39); `daemon/start-seen-sync-loop.ts` mỗi giây báo một hội thoại bằng `api.sendSeenEvent`, tối đa 50 tin mới nhất
   của người khác sau mốc `seen_sent_at`, để điện thoại hết số chưa đọc. Người gửi có thể thấy "Đã xem", nên thẻ cài đặt
-  nhờ daemon đọc `display_seen_status` của Zalo (`getSettings`, không bao giờ sửa) và cảnh báo khi đang bật. Chưa bật hoặc Chỉ đọc
+  nhờ daemon đọc `display_seen_status` của Zalo (`getSettings`, không bao giờ sửa) và cảnh báo khi đang bật. Đã tắt hoặc Chỉ đọc
   thì bỏ yêu cầu; khóa khẩn cấp / listener rớt thì chờ; Zalo báo lỗi không bật
   khóa khẩn cấp. Claude đọc tin qua MCP không đánh dấu đã đọc. Chiều ngược lại (đọc trên điện thoại) chưa đồng bộ.
 - **Thả cảm xúc**: nút Thích ở góc bong bóng (rê vào hiện 6 cảm xúc nhanh) -> `POST /api/messages/:id/react`, hoặc lệnh MCP

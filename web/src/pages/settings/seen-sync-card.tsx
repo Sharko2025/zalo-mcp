@@ -8,7 +8,8 @@ const POLL_MS = 1_000;
 const MAX_POLLS = 12;
 
 /**
- * Cài đặt > Đồng bộ: bật thì đọc trên web sẽ báo Zalo để điện thoại hết số chưa đọc (tắt mặc định). Mở thẻ là nhờ daemon hỏi
+ * Cài đặt > Đồng bộ: bật thì đọc trên web sẽ báo Zalo để điện thoại hết số chưa đọc (bật mặc định); thẻ nói rõ
+ * tắt thì số trên điện thoại vẫn còn. Mở thẻ là nhờ daemon hỏi
  * Zalo xem nick đang bật hay tắt "Hiển thị trạng thái Đã xem", để cảnh báo người gửi có thể thấy "Đã xem".
  */
 export function SeenSyncCard({ readOnly }: { readOnly: boolean }) {
@@ -70,23 +71,34 @@ export function SeenSyncCard({ readOnly }: { readOnly: boolean }) {
       {readOnly ? (
         <p className="mt-2 text-[13px] text-ink-soft">Nick này đang Chỉ đọc nên không báo gì về Zalo.</p>
       ) : (
-        state && <SeenStatusNote shown={state.zaloShowsSeen} checking={checking} />
+        state && (
+          <>
+            <p className="mt-2 text-[13.5px] text-ink">
+              {state.enabled
+                ? "Bạn đọc tin trên web thì số chưa đọc trên điện thoại tự mất. Nếu tắt, số đó vẫn còn cho tới khi bạn mở tin trên điện thoại."
+                : "Bạn đọc tin trên web rồi nhưng số chưa đọc trên điện thoại VẪN CÒN, cho tới khi bạn mở tin trên điện thoại. Bật lại để số đó tự mất."}
+            </p>
+            <SeenStatusNote shown={state.zaloShowsSeen} checking={checking} enabled={state.enabled} />
+          </>
+        )
       )}
     </SectionCard>
   );
 }
 
-function SeenStatusNote({ shown, checking }: { shown: boolean | null; checking: boolean }) {
+function SeenStatusNote({ shown, checking, enabled }: { shown: boolean | null; checking: boolean; enabled: boolean }) {
   if (checking) return <p className="mt-2 text-[13px] text-ink-soft">Đang xem cài đặt "Đã xem" trong Zalo của bạn...</p>;
   if (shown === false) {
-    return <p className="mt-2 text-[13px] text-ink-soft">Zalo của bạn đang TẮT "Hiển thị trạng thái Đã xem".</p>;
+    return <p className="mt-2 text-[13px] text-ink-soft">Zalo của bạn đang TẮT "Hiển thị trạng thái Đã xem": người gửi không thấy "Đã xem" khi bạn đọc trên web.</p>;
   }
+  // Đã tắt đồng bộ thì không báo gì về Zalo, không có gì để cảnh báo
+  if (!enabled) return null;
   return (
     <p className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-amber-700 dark:text-amber-400">
       <IconWarning size={15} className="mt-0.5 shrink-0" />
       <span>
-        {shown ? 'Zalo của bạn đang BẬT "Hiển thị trạng thái Đã xem"' : 'Chưa biết Zalo của bạn đang bật hay tắt "Hiển thị trạng thái Đã xem"'}: nếu bật
-        đồng bộ, người gửi có thể thấy "Đã xem" khi bạn đọc trên web. Muốn tắt thì vào Zalo trên điện thoại, mục Quyền riêng tư.
+        {shown ? 'Zalo của bạn đang BẬT "Hiển thị trạng thái Đã xem"' : 'Chưa biết Zalo của bạn đang bật hay tắt "Hiển thị trạng thái Đã xem"'}: người
+        gửi có thể thấy "Đã xem" khi bạn đọc trên web, như khi đọc trên Zalo. Không muốn thì tắt mục đó trong Zalo trên điện thoại, phần Quyền riêng tư.
       </span>
     </p>
   );

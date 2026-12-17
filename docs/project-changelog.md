@@ -107,3 +107,6 @@ Bản gọn theo tính năng. Ví dụ và số liệu chỉ mô tả hành vi, 
 - Cài đặt > Đồng bộ: nút "Đồng bộ đã đọc sang điện thoại" (theo nick, tắt mặc định). Bật thì đọc hội thoại trên dashboard sẽ báo
   về Zalo, để số chưa đọc trên điện thoại mất theo. Thẻ này cho biết Zalo đang bật hay tắt "Hiển thị trạng thái Đã xem" và cảnh
   báo người gửi có thể thấy "Đã xem". Nick Chỉ đọc không báo.
+- "Đồng bộ đã đọc sang điện thoại" đổi thành BẬT mặc định sau khi thử với Zalo thật: điện thoại hết số chưa đọc, và Zalo đang tắt
+  "Hiển thị trạng thái Đã xem" thì người gửi không thấy gì (cả 1-1 và nhóm). Ai đã tự tắt thì giữ tắt. Thẻ cài đặt nói rõ: tắt thì
+  đọc trên web rồi điện thoại vẫn còn số chưa đọc.

@@ -13,9 +13,9 @@ import { isSeenSyncEnabled, isZaloSeenStatusRequested, saveZaloSeenStatus } from
 import { getKillSwitch } from "../storage/send-control-store.js";
 
 /**
- * Báo "đã xem" về Zalo cho hội thoại vừa đọc trên dashboard, để số chưa đọc trên điện thoại mất theo. Chỉ chạy khi nick bật
- * "Đồng bộ đã đọc sang điện thoại" (tắt mặc định: người gửi có thể thấy "Đã xem"). Mỗi giây tối đa một hội thoại, để "Đánh dấu tất cả đã đọc" không dồn dập vào nick chính.
- * Nick Chỉ đọc hoặc chưa bật thì bỏ yêu cầu; khóa khẩn cấp hay listener đang rớt thì để chờ. Zalo báo lỗi
+ * Báo "đã xem" về Zalo cho hội thoại vừa đọc trên dashboard, để số chưa đọc trên điện thoại mất theo. Chạy trừ khi nick
+ * tắt "Đồng bộ đã đọc sang điện thoại" (bật mặc định; Zalo đang hiện "Đã xem" thì người gửi thấy như khi đọc trên Zalo). Mỗi giây tối đa một hội thoại, để "Đánh dấu tất cả đã đọc" không dồn dập vào nick chính.
+ * Nick Chỉ đọc hoặc đã tắt thì bỏ yêu cầu; khóa khẩn cấp hay listener đang rớt thì để chờ. Zalo báo lỗi
  * thì bỏ yêu cầu đó, không thử lại ngay (lần đọc sau báo luôn phần còn thiếu) và không bật khóa khẩn cấp: không phải gửi tin.
  * Vòng này cũng đọc (chỉ đọc) cài đặt "Hiển thị trạng thái Đã xem" của Zalo khi dashboard nhờ, để cảnh báo người dùng.
  */

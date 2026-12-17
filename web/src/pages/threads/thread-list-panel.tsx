@@ -136,7 +136,7 @@ export function ThreadListPanel({
       title: `Đánh dấu ${formatNumber(unreadThreads)} hội thoại là đã đọc?`,
       message: session?.account?.readOnly
         ? "Nick Chỉ đọc: chỉ đổi trong kho, Zalo trên điện thoại không đổi."
-        : 'Nếu đang bật "Đồng bộ đã đọc sang điện thoại" trong Cài đặt thì Zalo trên điện thoại cũng hết số chưa đọc.',
+        : 'Zalo trên điện thoại cũng hết số chưa đọc, trừ khi bạn đã tắt "Đồng bộ đã đọc sang điện thoại" trong Cài đặt.',
       confirmLabel: "Đánh dấu đã đọc",
       cancelLabel: "Hủy",
       tone: "normal",
