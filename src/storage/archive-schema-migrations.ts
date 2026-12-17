@@ -524,4 +524,12 @@ export const ARCHIVE_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE threads ADD COLUMN marked_unread_at TEXT;
   `,
+  // 39: nick bật đồng bộ đã đọc: đọc trên dashboard thì báo "đã xem" về Zalo để số chưa đọc trên điện thoại mất theo. seen_requested_at = lúc dashboard
+  // đánh dấu đã đọc, chờ daemon báo (NULL = không có gì chờ); seen_sent_at = giờ gửi của tin mới nhất đã báo. Kho đang có
+  // để trống cả hai: nâng cấp không tự báo gì, mở hội thoại nào mới báo hội thoại đó
+  `
+  ALTER TABLE threads ADD COLUMN seen_requested_at TEXT;
+  ALTER TABLE threads ADD COLUMN seen_sent_at TEXT;
+  CREATE INDEX threads_seen_requested ON threads (seen_requested_at) WHERE seen_requested_at IS NOT NULL;
+  `,
 ];

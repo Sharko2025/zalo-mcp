@@ -123,8 +123,8 @@ export function archiveBrowseRoutes(ctx: DashboardContext): Hono {
     return c.json({ pinned: body.pinned });
   });
 
-  // Đã đọc / chưa đọc: chỉ lưu trong kho (không gọi Zalo) - nick Chỉ đọc vẫn dùng được. Đã đọc: mở hội thoại lúc tab đang
-  // hiện, hoặc menu ⋯; chưa đọc: menu ⋯ / chuột phải (chấm đỏ không số)
+  // Đã đọc / chưa đọc: route chỉ ghi vào kho - nick Chỉ đọc vẫn dùng được. Đã đọc (mở hội thoại lúc tab đang hiện, hoặc
+  // menu ⋯) thì daemon báo "đã xem" về Zalo nếu nick bật đồng bộ đã đọc; chưa đọc: menu ⋯ / chuột phải (chấm đỏ không số)
   for (const [action, mark] of [
     ["read", markThreadRead],
     ["unread", markThreadUnread],

@@ -4,10 +4,11 @@ import { api, errorText } from "../../dashboard-api-client";
 import { useDashboardShell } from "../../layout/dashboard-shell-context";
 import { usePresentationMode } from "../../layout/presentation-mode-context";
 import { useChotNen } from "../../shared/backdrop-close-guard";
+import { sameOriginUrl } from "../../shared/same-origin-media-url";
 import { IconClose, IconSearch, IconWarning } from "../../shared/dashboard-icons";
 import { threadDisplayName } from "../../shared/thread-kind-badge";
 import { ForwardTargetList } from "./forward-target-list";
-import { forwardPlan, MAX_FORWARD_ITEMS, MAX_FORWARD_TARGETS as MAX_TARGETS } from "./message-action-rules";
+import { forwardablePhoto, forwardPlan, MAX_FORWARD_ITEMS, MAX_FORWARD_TARGETS as MAX_TARGETS } from "./message-action-rules";
 import { useForwardTargetList, type ForwardTab } from "./use-forward-target-list";
 
 const TABS: Array<[ForwardTab, string]> = [
@@ -19,7 +20,7 @@ const TABS: Array<[ForwardTab, string]> = [
 /**
  * Hộp "Chia sẻ" như Zalo: tìm + chọn tối đa 100 hội thoại (tab Gần đây / Nhóm trò chuyện / Bạn bè), xem lại tin sẽ chia
  * sẻ, kèm lời nhắn tùy chọn. Một tin (nút Chuyển tiếp trên tin) hay nhiều tin (Chọn nhiều tin nhắn): tin không chuyển
- * được (ảnh, file...) bị bỏ qua và báo trước. Bấm Chia sẻ chỉ GHI vào hàng đợi, daemon gửi lần lượt vài giây một tin.
+ * được (video, file...) bị bỏ qua và báo trước. Bấm Chia sẻ chỉ GHI vào hàng đợi, daemon gửi lần lượt vài giây một tin.
  */
 export function ForwardShareDialog({ messages, onClose, onDone }: { messages: ArchivedMessage[]; onClose: () => void; onDone: (notice: string) => void }) {
   const { killSwitch } = useDashboardShell();
@@ -130,16 +131,14 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
             <div className="text-[13px] font-semibold text-ink">{multi ? `Chia sẻ ${plan.forwardable.length} tin nhắn` : "Chia sẻ tin nhắn"}</div>
             <div className="mt-0.5 max-h-[4.5em] space-y-1 overflow-y-auto text-[14px] leading-snug text-ink">
               {plan.forwardable.map((m) => (
-                <p key={m.id} className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${multi ? "line-clamp-2" : ""}`}>
-                  {m.link?.text ?? m.text}
-                </p>
+                <ForwardPreview key={m.id} msg={m} clamp={multi} />
               ))}
             </div>
           </div>
           {plan.skipped > 0 && (
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700 dark:text-amber-400">
-              <IconWarning size={14} /> Chuyển {plan.forwardable.length}/{messages.length} tin; bỏ qua {plan.skipped} tin ảnh, video, file, sticker hoặc
-              đã thu hồi (kho chưa chuyển tiếp được).
+              <IconWarning size={14} /> Chuyển {plan.forwardable.length}/{messages.length} tin; bỏ qua {plan.skipped} tin video, file, sticker, ảnh
+              chưa tải về kho hoặc đã thu hồi (kho chưa chuyển tiếp được).
             </p>
           )}
           <input
@@ -181,6 +180,19 @@ export function ForwardShareDialog({ messages, onClose, onDone }: { messages: Ar
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Xem lại một tin sẽ chia sẻ: ảnh nhỏ kèm chú thích, hoặc chữ của tin */
+function ForwardPreview({ msg, clamp }: { msg: ArchivedMessage; clamp: boolean }) {
+  const text = msg.link?.text ?? msg.text;
+  const photo = forwardablePhoto(msg);
+  const url = photo ? sameOriginUrl(photo.url) : null;
+  return (
+    <div className="flex items-center gap-2">
+      {photo && (url ? <img src={url} alt="Ảnh sẽ chia sẻ" className="h-12 w-12 shrink-0 rounded object-cover" /> : <span>Hình ảnh</span>)}
+      {text.trim() && <p className={`min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] ${clamp ? "line-clamp-2" : ""}`}>{text}</p>}
     </div>
   );
 }

@@ -113,7 +113,7 @@ export type ThreadListItem = ThreadSummary & {
   /** Nhóm không có ảnh riêng: tối đa 4 thành viên đầu để ghép avatar; memberCount = tổng thành viên */
   memberAvatars: MemberAvatar[];
   memberCount: number | null;
-  /** Số tin chưa đọc trên dashboard (tối đa 99; dashboard hiện "5+" khi quá 5). Chỉ lưu trong kho, không báo "đã xem" về Zalo */
+  /** Số tin chưa đọc trên dashboard (tối đa 99; dashboard hiện "5+" khi quá 5). Đánh dấu đã đọc thì daemon báo "đã xem" về Zalo khi nick bật đồng bộ đã đọc */
   unreadCount: number;
   /** Tự đánh dấu chưa đọc (menu ⋯ / chuột phải): chấm đỏ không số */
   markedUnread: boolean;
@@ -123,6 +123,11 @@ export type ThreadListResponse = { threads: ThreadListItem[]; total: number };
 export type UnreadSummaryResponse = { unreadThreads: number };
 /** POST /api/threads/read-all: `marked` = số hội thoại vừa đánh dấu đã đọc */
 export type MarkAllReadResponse = UnreadSummaryResponse & { marked: number };
+/**
+ * GET /api/seen-sync, PUT /api/seen-sync { enabled }, POST /api/seen-sync/check (nhờ daemon hỏi Zalo): nút "Đồng bộ đã đọc
+ * sang điện thoại" của nick đang dùng. `zaloShowsSeen`: Zalo đang cho người khác thấy "Đã xem" (null = chưa biết)
+ */
+export type SeenSyncResponse = { enabled: boolean; zaloShowsSeen: boolean | null; checking: boolean };
 
 /**
  * GET /api/labels: thẻ Phân loại mình gắn trên Zalo (daemon đồng bộ cùng lượt danh sách bạn bè, chỉ đọc), để chọn nhanh hội

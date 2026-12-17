@@ -147,11 +147,19 @@ rồi thì `/zalo` mở cửa sổ ở mục Tài khoản (`zalo-account-route.t
 "Theo hệ thống" = xóa khóa đó và đi theo `prefers-color-scheme`.
 
 Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Thêm -> Copy / Chọn nhiều tin nhắn / Xóa khỏi kho):
-- **Chia sẻ (chuyển tiếp)**: `POST /api/messages/:id/forward` -> `outbox/enqueue-forward-request.ts`: tối đa 100 hội thoại
+- **Chia sẻ (chuyển tiếp)**: `POST /api/messages/forward` -> `outbox/enqueue-forward-request.ts`: tối đa 100 hội thoại
   (bạn bè lẫn nhóm), mỗi nơi một mục hàng đợi chế độ tin lẻ có `forward_of_message_id` (migration 28), cùng `batch_id`;
   lời nhắn kèm là tin chữ thường ngay sau. Daemon gửi từng nơi bằng `api.forwardMessage({ message }, [threadId])` (mỗi lần
   MỘT nơi để biết mã tin / lỗi của từng nơi: zca-js gửi chung một clientId cho mọi nơi nên kết quả gộp không tách được),
-  không báo "đang soạn"; lỗi trong `fail` -> đánh hỏng + bật kill switch. Chỉ tin chữ và link (zca-js chỉ chuyển tiếp chữ).
+  không báo "đang soạn"; lỗi trong `fail` -> đánh hỏng + bật kill switch. API này chỉ chuyển tiếp chữ, nên tin
+  ảnh đi đường gửi file: mục mang `files_json` trỏ tới ảnh trong thư mục media, daemon tải lên lại (`sendFilesThenText`, chú
+  thích đi sau ảnh); ảnh phải đã tải về kho. Ảnh cùng album gộp một mục, tối đa 10 ảnh. Chưa chuyển video, file, sticker.
+- **Báo "đã xem"** (nút "Đồng bộ đã đọc sang điện thoại" ở Cài đặt > Đồng bộ, theo nick, TẮT mặc định, lưu trong `meta`): đánh dấu đã đọc (mở hội thoại lúc tab đang hiện, menu ⋯, "tất cả đã đọc") ghi `threads.seen_requested_at`
+  (migration 39); `daemon/start-seen-sync-loop.ts` mỗi giây báo một hội thoại bằng `api.sendSeenEvent`, tối đa 50 tin mới nhất
+  của người khác sau mốc `seen_sent_at`, để điện thoại hết số chưa đọc. Người gửi có thể thấy "Đã xem", nên thẻ cài đặt
+  nhờ daemon đọc `display_seen_status` của Zalo (`getSettings`, không bao giờ sửa) và cảnh báo khi đang bật. Chưa bật hoặc Chỉ đọc
+  thì bỏ yêu cầu; khóa khẩn cấp / listener rớt thì chờ; Zalo báo lỗi không bật
+  khóa khẩn cấp. Claude đọc tin qua MCP không đánh dấu đã đọc. Chiều ngược lại (đọc trên điện thoại) chưa đồng bộ.
 - **Thả cảm xúc**: nút Thích ở góc bong bóng (rê vào hiện 6 cảm xúc nhanh) -> `POST /api/messages/:id/react`, hoặc lệnh MCP
   `react_to_message` (cùng luật trong `outbox/request-message-reaction.ts`, MCP kiểm daemon sẵn sàng trước) -> ghi
   `reaction_requests` (migration 29) rồi chờ tối đa 8 giây; `outbox/reaction-sender-loop.ts` trong daemon (nửa giây một

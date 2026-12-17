@@ -20,6 +20,7 @@ import { startDirectoryLookupLoop } from "./directory-lookup-loop.js";
 import { startOutboxSender } from "./start-outbox-sender.js";
 import { startPhoneLookupLoop } from "./start-phone-lookup-loop.js";
 import { startRecallAndReactionLoops } from "./start-recall-and-reaction-loops.js";
+import { startSeenSyncLoop } from "./start-seen-sync-loop.js";
 import { startPollDetailRefresher } from "./poll-detail-refresher.js";
 import { applyPastMyDocumentsDeletes } from "./my-documents-past-deletes-backfill.js";
 
@@ -167,6 +168,8 @@ export function startArchiveDaemon(d: DaemonDeps): ArchiveHandle {
 
   // Thu hồi tin kho đã gửi + thả cảm xúc khi người dùng yêu cầu (MCP / dashboard chỉ ghi yêu cầu)
   stops.push(startRecallAndReactionLoops({ api, db, log, isReadOnly: d.isReadOnly, isListenerConnected: listener.isConnected }));
+  // Nick bật đồng bộ đã đọc: đọc trên dashboard thì báo "đã xem" về Zalo để số chưa đọc trên điện thoại mất theo
+  stops.push(startSeenSyncLoop({ api, db, log, isReadOnly: d.isReadOnly, isListenerConnected: listener.isConnected }));
   // Bình chọn nhóm: lấy chi tiết (chỉ đọc) cho cửa sổ Xem trên dashboard
   stops.push(startPollDetailRefresher({ db, log, api }));
 

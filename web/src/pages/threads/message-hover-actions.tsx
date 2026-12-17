@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ArchivedMessage } from "../../archive-api-types";
 import { IconCopy, IconForward, IconListCheck, IconMore, IconQuote, IconTrash } from "../../shared/message-action-icons";
-import { canForward, canReply, copyTextOf, MENU_W, menuPosition, type MessageActions } from "./message-action-rules";
+import { canForward, canReply, copyTextOf, MENU_W, menuPosition, notForwardableHint, type MessageActions } from "./message-action-rules";
 
 const ROUND =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-ink-soft shadow-sm hover:text-zalo-500 disabled:opacity-40 disabled:hover:text-ink-soft";
 
 /**
  * Ba nút cạnh bong bóng khi rê chuột vào tin, như Zalo PC: Trả lời, Chuyển tiếp, Thêm (Copy tin nhắn, Chọn nhiều tin
- * nhắn, Xóa khỏi kho). Cha phải có lớp `group`; menu đang mở thì thanh nút giữ hiện. Album: chọn / xóa cả album.
+ * nhắn, Xóa khỏi kho). Cha phải có lớp `group`; menu đang mở thì thanh nút giữ hiện. Album: chuyển tiếp / chọn / xóa cả album.
  */
 export function MessageHoverActions({ msg, album, actions, self }: { msg: ArchivedMessage; album: ArchivedMessage[] | null; actions: MessageActions; self: boolean }) {
   const [menuAt, setMenuAt] = useState<CSSProperties | null>(null);
   const ids = album ? album.map((p) => p.id) : [msg.id];
   const copyText = copyTextOf(msg, album);
-  const forwardable = !album && canForward(msg);
+  const messages = album ?? [msg];
+  const forwardable = messages.some(canForward);
 
   return (
     <div
@@ -32,9 +33,9 @@ export function MessageHoverActions({ msg, album, actions, self }: { msg: Archiv
           type="button"
           className={ROUND}
           disabled={!forwardable}
-          title={forwardable ? "Chia sẻ" : "Kho chỉ chuyển tiếp được tin chữ và link"}
+          title={forwardable ? "Chia sẻ" : notForwardableHint(messages)}
           aria-label="Chuyển tiếp tin này"
-          onClick={() => actions.forward?.(msg)}
+          onClick={() => actions.forward?.(messages)}
         >
           <IconForward size={15} />
         </button>

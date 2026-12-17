@@ -3,8 +3,10 @@ import { inTransaction } from "../shared/db-transaction.js";
 import { NOT_CONVERSATION_SQL } from "./unreplied-thread-queries.js";
 
 /**
- * Tin chưa đọc trên dashboard, như số đỏ của Zalo. Chỉ lưu trong kho (`threads.last_read_at`, `threads.marked_unread_at`),
- * KHÔNG báo "đã xem" về Zalo: người gửi không biết mình đọc trong kho; đọc trên điện thoại cũng không xóa số ở đây.
+ * Tin chưa đọc trên dashboard, như số đỏ của Zalo, lưu trong kho (`threads.last_read_at`, `threads.marked_unread_at`).
+ * Đánh dấu đã đọc còn ghi yêu cầu báo "đã xem" (`seen_requested_at`): nick bật đồng bộ đã đọc thì daemon báo về Zalo để số
+ * trên điện thoại mất theo (`seen-sync-store.ts`), nick không bật (mặc định) thì bỏ. Chiều ngược lại chưa có: đọc trên điện
+ * thoại không xóa số ở đây.
  *
  * Tin chưa đọc = tin của người khác, gửi SAU mốc đã đọc VÀ sau lần cuối mình nhắn trong hội thoại (mình trả lời, kể cả từ
  * điện thoại, là đã đọc). Không đếm thông báo nhóm / thẻ tin / thiệp (cùng bộ lọc với "chưa trả lời") và tin lấy về khi
@@ -76,12 +78,13 @@ export function unreadThreadCount(db: DatabaseSync): number {
 
 /**
  * Đánh dấu đã đọc tới tin mới nhất đang có (theo giờ gửi của Zalo, không theo giờ máy - lệch giờ máy không làm sót tin),
- * bỏ luôn dấu "chưa đọc" tự đánh. Mốc chỉ tiến, không lùi. Trả false nếu kho chưa có hội thoại này.
+ * bỏ luôn dấu "chưa đọc" tự đánh, và ghi yêu cầu báo "đã xem" cho daemon. Mốc chỉ tiến, không lùi. Trả false nếu kho chưa
+ * có hội thoại này.
  */
 export function markThreadRead(db: DatabaseSync, threadId: string, nowIso: string): boolean {
   const r = db
     .prepare(
-      `UPDATE threads SET marked_unread_at = NULL, last_read_at = MAX(COALESCE(last_read_at, ''), COALESCE(
+      `UPDATE threads SET marked_unread_at = NULL, seen_requested_at = :now, last_read_at = MAX(COALESCE(last_read_at, ''), COALESCE(
          (SELECT MAX(m.sent_at) FROM messages m WHERE m.thread_id = threads.thread_id AND m.thread_type = threads.thread_type),
          last_message_at, :now))
        WHERE thread_id = :threadId`,

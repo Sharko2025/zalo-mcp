@@ -24,7 +24,7 @@ export function useMessageActions({
   initialReplyTarget?: ArchivedMessage | null;
 }) {
   const [replyTarget, setReplyTarget] = useState<ArchivedMessage | null>(initialReplyTarget);
-  /** Tin đang mở hộp Chia sẻ: một tin (nút Chuyển tiếp) hoặc các tin đang chọn (Chọn nhiều tin nhắn) */
+  /** Tin đang mở hộp Chia sẻ: một tin hay một album (nút Chuyển tiếp) hoặc các tin đang chọn (Chọn nhiều tin nhắn) */
   const [forwardList, setForwardList] = useState<ArchivedMessage[] | null>(null);
   /** null = không ở chế độ Chọn nhiều tin nhắn */
   const [selected, setSelected] = useState<Set<number> | null>(null);
@@ -66,7 +66,7 @@ export function useMessageActions({
   const actions = useMemo<MessageActions>(
     () => ({
       reply: readOnly ? undefined : setReplyTarget,
-      forward: readOnly ? undefined : (msg) => setForwardList([msg]),
+      forward: readOnly ? undefined : setForwardList,
       // Cảm xúc hiện trên tin khi listener ghi lại (SSE tải lại); chỉ báo khi hỏng
       react: readOnly
         ? undefined

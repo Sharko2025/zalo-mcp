@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { resolveDataDir } from "../../config/account-paths.js";
 import { enqueueForward } from "../../outbox/enqueue-forward-request.js";
 import type { ForwardRequestBody, ForwardResult } from "../dashboard-api-contract.js";
 import type { DashboardContext } from "../dashboard-context.js";
@@ -22,7 +23,13 @@ export function messageForwardRoute(ctx: DashboardContext): Hono {
     if (body.note !== undefined && typeof body.note !== "string") return c.json({ error: "note phải là chữ" }, 400);
     const r = enqueueForward(
       { db: ctx.db, env: ctx.env, readOnly: ctx.readOnly() },
-      { messageIds: body.messageIds, threadIds: body.threadIds, note: body.note, createdBy: "dashboard" },
+      {
+        messageIds: body.messageIds,
+        threadIds: body.threadIds,
+        note: body.note,
+        createdBy: "dashboard",
+        dirs: { mediaRoot: ctx.paths.mediaDir, dataDir: resolveDataDir(ctx.env) },
+      },
     );
     if (!r.ok) return c.json({ error: r.error }, 400);
     return c.json({ ids: r.ids, batchId: r.batchId!, messages: r.messages, skipped: r.skipped } satisfies ForwardResult);
