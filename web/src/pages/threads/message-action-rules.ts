@@ -12,7 +12,8 @@ export type MenuPlacement = { left: number; top?: number; bottom?: number };
  */
 export type MessageActions = {
   reply?: (msg: ArchivedMessage) => void;
-  forward?: (msg: ArchivedMessage) => void;
+  /** Một tin, hoặc mọi tin của album */
+  forward?: (messages: ArchivedMessage[]) => void;
   /** Thả cảm xúc (mã Zalo của 6 cảm xúc nhanh) */
   react?: (msg: ArchivedMessage, code: string) => void;
   copy: (text: string) => void;
@@ -26,16 +27,26 @@ export const canReply = (m: ArchivedMessage) => m.recalledAt === null && m.msgTy
 /** Thả cảm xúc cần mã tin thật của Zalo (tin lấy từ điện thoại có mã "mb_..." thì không); không vào tin đã thu hồi */
 export const canReact = (m: ArchivedMessage) => m.recalledAt === null && /^\d+$/.test(m.msgId);
 
-/** Kho chỉ chuyển tiếp được tin chữ và link (máy chủ kiểm lại) */
+/** File ảnh đã tải về kho của một tin ảnh (daemon tải lên lại file này); null khi chưa có */
+export const forwardablePhoto = (m: ArchivedMessage) =>
+  (m.msgType === "chat.photo" && m.attachments.find((a) => a.kind === "photo" && a.status === "done")) || null;
+
+/** Kho chuyển tiếp được tin chữ, link và ảnh đã tải về kho (máy chủ kiểm lại) */
 export const canForward = (m: ArchivedMessage) =>
-  m.recalledAt === null && ((m.msgType === "webchat" && m.text.trim().length > 0) || m.link !== null);
+  m.recalledAt === null && ((m.msgType === "webchat" && m.text.trim().length > 0) || m.link !== null || forwardablePhoto(m) !== null);
+
+/** Chú thích của nút Chuyển tiếp khi không tin nào chuyển được */
+export const notForwardableHint = (messages: ArchivedMessage[]) =>
+  messages.some((m) => m.msgType === "chat.photo" && m.recalledAt === null)
+    ? "Ảnh chưa có file trong kho nên chưa chuyển tiếp được"
+    : "Kho chỉ chuyển tiếp được tin chữ, link và ảnh";
 
 /** Khớp MAX_FORWARD_TARGETS / MAX_FORWARD_ITEMS phía server (src/outbox/enqueue-forward-request.ts) */
 export const MAX_FORWARD_TARGETS = 100;
 export const MAX_FORWARD_ITEMS = 300;
 
 /**
- * Chuyển tiếp nhiều tin (Chọn nhiều tin nhắn): tin nào đi được (chữ, link; theo thứ tự thời gian như máy chủ xếp), bao
+ * Chuyển tiếp nhiều tin (Chọn nhiều tin nhắn): tin nào đi được (chữ, link, ảnh; theo thứ tự thời gian như máy chủ xếp), bao
  * nhiêu tin bị bỏ qua, tổng số tin sẽ gửi (số tin x số nơi, chưa kể lời nhắn) và có quá mức một lần không.
  */
 export function forwardPlan(messages: ArchivedMessage[], targetCount: number) {

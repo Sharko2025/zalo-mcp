@@ -18,6 +18,7 @@ import { archiveLiveEventsRoute } from "./routes/archive-live-events-route.js";
 import { messageDeleteRoutes } from "./routes/message-delete-routes.js";
 import { messageForwardRoute } from "./routes/message-forward-route.js";
 import { messageReactionRoute } from "./routes/message-reaction-route.js";
+import { seenSyncRoute } from "./routes/seen-sync-route.js";
 import { storageManagementRoutes } from "./routes/storage-management-routes.js";
 import { outboxAndSettingsRoutes } from "./routes/outbox-and-settings-routes.js";
 import { outboxUploadRoute } from "./routes/outbox-upload-route.js";
@@ -58,6 +59,7 @@ function accountScopedApi(ctx: DashboardContext, opts: { localOnlyRoutes: boolea
   if (opts.localOnlyRoutes) api.route("/", zaloPcMediaRoutes(ctx));
   api.route("/", pollDetailRoute(ctx));
   api.route("/", zaloLabelRoute(ctx));
+  api.route("/", seenSyncRoute(ctx));
   // Route /api lạ phải 404 JSON, không rơi xuống trang SPA bên dưới
   api.all("*", (c) => c.json({ error: "Không có route này" }, 404));
   return api;

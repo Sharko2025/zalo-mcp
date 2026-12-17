@@ -26,10 +26,10 @@ const inside = (dir: string, p: string) => {
 };
 
 /** Nơi cất file: thư mục dữ liệu của kho (DB chứa toàn bộ tin, credential, nhật ký thô) là nội bộ, trừ thư mục media */
-type Dirs = { mediaRoot: string; dataDir: string };
+export type ArchiveFileDirs = { mediaRoot: string; dataDir: string };
 
 /** Một file trên máy -> mục gửi, hoặc lý do không gửi được */
-function fromPath(filePath: string, name: string, dirs: Dirs): OutboxFile | string {
+function fromPath(filePath: string, name: string, dirs: ArchiveFileDirs): OutboxFile | string {
   // File bí mật chặn TRƯỚC mọi bước khác: lý do luôn là "bị chặn", kể cả đường dẫn sai kiểu (vd đường dẫn Windows trên macOS)
   const secret = secretFileReason(filePath);
   if (secret) return `"${name}" bị chặn: ${secret}`;
@@ -49,7 +49,7 @@ function fromPath(filePath: string, name: string, dirs: Dirs): OutboxFile | stri
 }
 
 /** File đã có trong kho theo số đính kèm: tên gốc của file (ảnh không có tên thì đặt theo số đính kèm) */
-function fromArchive(db: DatabaseSync, dirs: Dirs, id: number): OutboxFile | string {
+function fromArchive(db: DatabaseSync, dirs: ArchiveFileDirs, id: number): OutboxFile | string {
   const a = db.prepare("SELECT kind, file_name, local_path, status FROM attachments WHERE id = ?").get(id) as
     | { kind: string; file_name: string | null; local_path: string | null; status: string }
     | undefined;
@@ -63,7 +63,7 @@ function fromArchive(db: DatabaseSync, dirs: Dirs, id: number): OutboxFile | str
 
 export function resolveOutboxFiles(
   db: DatabaseSync,
-  dirs: Dirs,
+  dirs: ArchiveFileDirs,
   req: { paths?: string[]; attachmentIds?: number[] },
 ): { files: OutboxFile[] } | { error: string } {
   const paths = req.paths ?? [];

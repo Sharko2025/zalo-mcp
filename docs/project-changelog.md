@@ -100,3 +100,10 @@ Bản gọn theo tính năng. Ví dụ và số liệu chỉ mô tả hành vi, 
 - Cài đặt > Đồng bộ và sao lưu: nút chọn thư mục Zalo PC lưu file (`Zalo Received Files`) theo từng nick, bấm là mở hộp thoại
   chọn thư mục của Windows (daemon mở trên chính máy này, mở sẵn ở thư mục đang chọn); kho dò thư mục này trước các chỗ tự
   đoán khi lấy lại file. Bỏ chọn được; mỗi lúc chỉ một hộp thoại.
+
+## 2026-12-17: chuyển tiếp ảnh, đồng bộ đã đọc sang điện thoại
+
+- Nút Chuyển tiếp dùng được cho ảnh và album ảnh đã tải về kho (cả khi Chọn nhiều tin nhắn); trước đây chỉ tin chữ và link.
+- Cài đặt > Đồng bộ: nút "Đồng bộ đã đọc sang điện thoại" (theo nick, tắt mặc định). Bật thì đọc hội thoại trên dashboard sẽ báo
+  về Zalo, để số chưa đọc trên điện thoại mất theo. Thẻ này cho biết Zalo đang bật hay tắt "Hiển thị trạng thái Đã xem" và cảnh
+  báo người gửi có thể thấy "Đã xem". Nick Chỉ đọc không báo.

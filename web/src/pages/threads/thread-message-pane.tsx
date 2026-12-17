@@ -44,7 +44,7 @@ export function ThreadMessagePane({ threadId, focus, onBack }: { threadId: strin
   useEffect(() => {
     if (accountId) saveDraftReplyTarget(accountId, threadId, acts.replyTarget);
   }, [accountId, threadId, acts.replyTarget]);
-  // Đang mở + tab đang hiện: đánh dấu đã đọc (chỉ trong kho). Tên tab: tên hội thoại
+  // Đang mở + tab đang hiện: đánh dấu đã đọc (báo về Zalo khi nick bật đồng bộ đã đọc). Tên tab: tên hội thoại
   useMarkThreadReadWhileVisible(threadId);
   const tabName = t.thread ? threadDisplayName(t.thread.name) : null;
   useEffect(() => {

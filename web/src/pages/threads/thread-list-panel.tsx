@@ -38,7 +38,8 @@ export function ThreadListPanel({
   onOpenMessage: (threadId: string, messageId: number) => void;
 }) {
   const tz = useArchiveTimeZone();
-  const drafts = useDraftTexts(useDashboardShell().session?.account?.id ?? "");
+  const { session } = useDashboardShell();
+  const drafts = useDraftTexts(session?.account?.id ?? "");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTab] = useState<SearchTab>("all");
@@ -133,7 +134,9 @@ export function ThreadListPanel({
   const readAll = async () => {
     const ok = await confirm({
       title: `Đánh dấu ${formatNumber(unreadThreads)} hội thoại là đã đọc?`,
-      message: "Chỉ trong kho, Zalo trên điện thoại không đổi.",
+      message: session?.account?.readOnly
+        ? "Nick Chỉ đọc: chỉ đổi trong kho, Zalo trên điện thoại không đổi."
+        : 'Nếu đang bật "Đồng bộ đã đọc sang điện thoại" trong Cài đặt thì Zalo trên điện thoại cũng hết số chưa đọc.',
       confirmLabel: "Đánh dấu đã đọc",
       cancelLabel: "Hủy",
       tone: "normal",

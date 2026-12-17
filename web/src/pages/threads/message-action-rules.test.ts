@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ArchivedMessage } from "../../archive-api-types";
-import { canForward, canReact, canReply, copyTextOf, forwardPlan, MENU_W, menuPosition } from "./message-action-rules";
+import { canForward, canReact, canReply, copyTextOf, forwardPlan, MENU_W, menuPosition, notForwardableHint } from "./message-action-rules";
 
 const msg = (o: Partial<ArchivedMessage>): ArchivedMessage => ({
   id: 1,
@@ -26,13 +26,24 @@ const msg = (o: Partial<ArchivedMessage>): ArchivedMessage => ({
   attachments: [],
   ...o,
 });
+const PHOTO: ArchivedMessage["attachments"][number] = {
+  id: 7, kind: "photo", status: "done", fileName: null, sizeBytes: 10, url: "/api/media/7", mime: "image/jpeg", renewState: null,
+};
 const LINK = { url: "https://a.vn/x", text: "xem https://a.vn/x", textStyles: [], title: null, description: null, domain: "a.vn", thumbUrl: null, thumbAspect: null };
 
 describe("thao tác trên tin (thanh nút khi rê chuột)", () => {
-  it("chuyển tiếp chỉ tin chữ / link chưa thu hồi; trả lời mọi tin trừ đã thu hồi và bình chọn", () => {
+  it("chuyển tiếp tin chữ / link / ảnh đã tải về, chưa thu hồi; trả lời mọi tin trừ đã thu hồi và bình chọn", () => {
     assert.equal(canForward(msg({})), true);
     assert.equal(canForward(msg({ msgType: "chat.recommended", text: "", link: LINK })), true);
-    assert.equal(canForward(msg({ msgType: "chat.photo", text: "" })), false);
+    const photo = { msgType: "chat.photo", text: "", attachments: [PHOTO] };
+    assert.equal(canForward(msg(photo)), true);
+    assert.equal(canForward(msg({ ...photo, recalledAt: "2026-11-09T04:00:00.000Z" })), false);
+    const loading = msg({ ...photo, attachments: [{ ...PHOTO, status: "pending", url: null }] });
+    assert.equal(canForward(loading), false);
+    assert.match(notForwardableHint([loading]), /chưa có file trong kho/);
+    const video = msg({ msgType: "chat.video.msg", text: "", attachments: [{ ...PHOTO, kind: "video" }] });
+    assert.equal(canForward(video), false);
+    assert.match(notForwardableHint([video]), /tin chữ, link và ảnh/);
     assert.equal(canForward(msg({ recalledAt: "2026-11-09T04:00:00.000Z" })), false);
     assert.equal(canReply(msg({ msgType: "chat.photo", text: "" })), true);
     assert.equal(canReply(msg({ msgType: "group.poll" })), false);

@@ -22,6 +22,7 @@ import type {
   OverviewResponse,
   ReactResult,
   SearchFilter,
+  SeenSyncResponse,
   SearchResponse,
   SendRequest,
   SendSettings,
@@ -145,7 +146,7 @@ export const api = {
   setThreadPinned: (threadId: string, pinned: boolean) => post<{ pinned: boolean }>(`/api/threads/${enc(threadId)}/pin`, { pinned }),
   /** Số hội thoại có tin chưa đọc (tên + icon tab) */
   unread: () => request<UnreadSummaryResponse>("/api/unread"),
-  /** Đánh dấu đã đọc hội thoại (chỉ trong kho, không báo "đã xem" về Zalo); trả số hội thoại còn chưa đọc */
+  /** Đánh dấu đã đọc hội thoại (nick bật đồng bộ đã đọc thì daemon báo về Zalo); trả số hội thoại còn chưa đọc */
   markThreadRead: (threadId: string) => post<UnreadSummaryResponse>(`/api/threads/${enc(threadId)}/read`),
   /** Tự đánh dấu chưa đọc (chấm đỏ không số) */
   markThreadUnread: (threadId: string) => post<UnreadSummaryResponse>(`/api/threads/${enc(threadId)}/unread`),
@@ -223,6 +224,11 @@ export const api = {
   storageDeleteBackups: (names: string[]) => post<StorageOverviewResponse>("/api/storage/backups/delete", { names }),
   /** Chi tiết một cuộc bình chọn (chỉ xem) - daemon lấy từ Zalo sau mỗi đợt hoạt động */
   poll: (pollId: string) => request<PollView>(`/api/polls/${encodeURIComponent(pollId)}`),
+
+  /** Nút "Đồng bộ đã đọc sang điện thoại"; check: nhờ daemon xem cài đặt "Đã xem" trong Zalo */
+  seenSync: () => request<SeenSyncResponse>("/api/seen-sync"),
+  checkSeenSync: () => post<SeenSyncResponse>("/api/seen-sync/check"),
+  setSeenSync: (enabled: boolean) => request<SeenSyncResponse>("/api/seen-sync", { method: "PUT", body: JSON.stringify({ enabled }) }),
 
   settings: () => request<SettingsResponse>("/api/settings"),
   updateSettings: (patch: Partial<SendSettings>) =>

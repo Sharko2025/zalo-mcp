@@ -6,6 +6,7 @@ import { ReactionSender } from "../outbox/reaction-sender-loop.js";
 import { createSilentLogger } from "../shared/logger.js";
 import { sampleMessage } from "../storage/archive-store-test-helpers.js";
 import { markAttachmentDone } from "../storage/attachment-queue-store.js";
+import { saveZaloSeenStatus } from "../storage/seen-sync-setting-store.js";
 import { upsertMessage } from "../storage/message-write-store.js";
 import { getOutboxItem } from "../storage/outbox-store.js";
 import { getKillSwitch } from "../storage/send-control-store.js";
@@ -283,5 +284,19 @@ describe("dashboard API", () => {
     const all = await s.call("/api/threads/read-all", { ...s.json({}), cookie });
     assert.deepEqual(await all.json(), { marked: 1, unreadThreads: 0 });
     assert.deepEqual(await rows(), [["u-lan", 0, false]]);
+  });
+
+  it("đồng bộ đã đọc: tắt mặc định, bật / tắt được, sai dạng 400; nhờ daemon xem cài đặt Đã xem của Zalo", async () => {
+    const s = await setup();
+    const cookie = await login(s);
+    const put = (body: unknown) => s.call("/api/seen-sync", { ...s.json(body), method: "PUT", cookie });
+    const get = async () => (await s.call("/api/seen-sync", { cookie })).json();
+    assert.deepEqual(await get(), { enabled: false, zaloShowsSeen: null, checking: false });
+    assert.equal((await put({ enabled: "1" })).status, 400);
+    assert.equal((await put({ enabled: true })).status, 200);
+    assert.equal((await s.call("/api/seen-sync/check", { ...s.json({}), cookie })).status, 200);
+    assert.deepEqual(await get(), { enabled: true, zaloShowsSeen: null, checking: true });
+    saveZaloSeenStatus(s.db, { shown: true, checkedAt: "2026-12-17T04:00:00.000Z" });
+    assert.deepEqual(await get(), { enabled: true, zaloShowsSeen: true, checking: false });
   });
 });

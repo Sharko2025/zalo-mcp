@@ -3,6 +3,7 @@ import { useConfirmDialog } from "../../shared/confirm-dialog";
 import { MobileHistorySyncCard } from "../zalo-account/mobile-history-sync-card";
 import { ZaloAccountPanel } from "../zalo-account/zalo-account-panel";
 import { ZaloPcMediaImportCard } from "../zalo-account/zalo-pc-media-import-card";
+import { SeenSyncCard } from "./seen-sync-card";
 
 /** Cài đặt > Tài khoản Zalo (trước là trang riêng): nick đang dùng, đăng nhập QR, đổi nick, Chỉ đọc */
 export function AccountSection() {
@@ -20,9 +21,10 @@ export function SyncSection() {
   const { confirm, confirmDialog } = useConfirmDialog();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <SectionTitle title="Đồng bộ và sao lưu" hint="Lấy tin cũ từ điện thoại và ảnh, video, file từ Zalo PC về kho" />
+      <SectionTitle title="Đồng bộ và sao lưu" hint="Đồng bộ đã đọc, lấy tin cũ từ điện thoại và ảnh, video, file từ Zalo PC về kho" />
       {session?.account ? (
         <>
+          <SeenSyncCard key={session.account.id} readOnly={session.account.readOnly} />
           <MobileHistorySyncCard confirm={confirm} />
           {/* Lấy file từ Zalo PC trên máy: chỉ khi chạy trên máy cá nhân, server không có ổ đĩa của bạn */}
           {me.mode === "local" && <ZaloPcMediaImportCard confirm={confirm} />}
