@@ -21,7 +21,8 @@ const put = (db: DatabaseSync, id: number, o: Parameters<typeof sampleMessage>[0
 
 function setup(o: { enabled?: boolean } = {}) {
   const db = openArchiveDatabase(":memory:");
-  if (o.enabled ?? true) setSeenSyncEnabled(db, true);
+  // Không truyền = chưa chọn gì trong Cài đặt = bật mặc định
+  if (o.enabled !== undefined) setSeenSyncEnabled(db, o.enabled);
   const state = { readOnly: false, connected: true, fail: false, status: 0 as unknown, during: null as (() => void) | null };
   const calls: Array<{ req: SeenRequest; messages: SeenMessage[] }> = [];
   const sync = new SeenSync({
@@ -93,7 +94,7 @@ describe("đọc trên dashboard thì báo đã xem về Zalo", () => {
     assert.deepEqual(s.ids().sort(), [["g-1", ["2"]], ["u-a", ["1"]]]);
   });
 
-  it("nick Chỉ đọc / chưa bật (mặc định): không báo, bật lên không báo dồn tin đã đọc trước đó", async () => {
+  it("nick Chỉ đọc / đã tắt: không báo, bật lại không báo dồn tin đã đọc trước đó", async () => {
     const s = setup();
     put(s.db, 1);
     markThreadRead(s.db, "u-lan", t(50));
@@ -149,7 +150,7 @@ describe("đọc trên dashboard thì báo đã xem về Zalo", () => {
     assert.deepEqual(s.ids(), [["u-lan", ["1"]], ["u-lan", ["2"]]]);
   });
 
-  it("cài đặt Đã xem của Zalo: chỉ hỏi khi dashboard nhờ, kể cả chưa bật / Chỉ đọc; Zalo lỗi hay giá trị lạ là không biết", async () => {
+  it("cài đặt Đã xem của Zalo: chỉ hỏi khi dashboard nhờ, kể cả đã tắt / Chỉ đọc; Zalo lỗi hay giá trị lạ là không biết", async () => {
     const s = setup({ enabled: false });
     await s.sync.tick();
     assert.equal(readZaloSeenStatus(s.db), null);

@@ -4,8 +4,8 @@ import { NOT_CONVERSATION_SQL } from "./unreplied-thread-queries.js";
 
 /**
  * Tin chưa đọc trên dashboard, như số đỏ của Zalo, lưu trong kho (`threads.last_read_at`, `threads.marked_unread_at`).
- * Đánh dấu đã đọc còn ghi yêu cầu báo "đã xem" (`seen_requested_at`): nick bật đồng bộ đã đọc thì daemon báo về Zalo để số
- * trên điện thoại mất theo (`seen-sync-store.ts`), nick không bật (mặc định) thì bỏ. Chiều ngược lại chưa có: đọc trên điện
+ * Đánh dấu đã đọc còn ghi yêu cầu báo "đã xem" (`seen_requested_at`): daemon báo về Zalo để số trên điện thoại mất
+ * theo (`seen-sync-store.ts`), nick đã tắt đồng bộ đã đọc hay Chỉ đọc thì bỏ. Chiều ngược lại chưa có: đọc trên điện
  * thoại không xóa số ở đây.
  *
  * Tin chưa đọc = tin của người khác, gửi SAU mốc đã đọc VÀ sau lần cuối mình nhắn trong hội thoại (mình trả lời, kể cả từ

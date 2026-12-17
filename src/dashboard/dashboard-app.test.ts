@@ -286,13 +286,15 @@ describe("dashboard API", () => {
     assert.deepEqual(await rows(), [["u-lan", 0, false]]);
   });
 
-  it("đồng bộ đã đọc: tắt mặc định, bật / tắt được, sai dạng 400; nhờ daemon xem cài đặt Đã xem của Zalo", async () => {
+  it("đồng bộ đã đọc: bật mặc định, tắt / bật được, sai dạng 400; nhờ daemon xem cài đặt Đã xem của Zalo", async () => {
     const s = await setup();
     const cookie = await login(s);
     const put = (body: unknown) => s.call("/api/seen-sync", { ...s.json(body), method: "PUT", cookie });
     const get = async () => (await s.call("/api/seen-sync", { cookie })).json();
-    assert.deepEqual(await get(), { enabled: false, zaloShowsSeen: null, checking: false });
+    assert.deepEqual(await get(), { enabled: true, zaloShowsSeen: null, checking: false });
     assert.equal((await put({ enabled: "1" })).status, 400);
+    assert.equal((await put({ enabled: false })).status, 200);
+    assert.deepEqual(await get(), { enabled: false, zaloShowsSeen: null, checking: false });
     assert.equal((await put({ enabled: true })).status, 200);
     assert.equal((await s.call("/api/seen-sync/check", { ...s.json({}), cookie })).status, 200);
     assert.deepEqual(await get(), { enabled: true, zaloShowsSeen: null, checking: true });

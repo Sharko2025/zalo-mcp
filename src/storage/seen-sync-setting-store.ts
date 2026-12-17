@@ -3,8 +3,9 @@ import { dropSeenRequests } from "./seen-sync-store.js";
 import { getMeta, setMeta } from "./thread-directory-store.js";
 
 /**
- * Nút "Đồng bộ đã đọc sang điện thoại" của từng nick (lưu trong `meta`, TẮT mặc định: bật thì người gửi có thể thấy "Đã xem"),
- * và lần cuối daemon xem nick này đang bật hay tắt "Hiển thị trạng thái Đã xem" trong Zalo. Kho chỉ ĐỌC cài đặt đó của Zalo,
+ * Nút "Đồng bộ đã đọc sang điện thoại" của từng nick (lưu trong `meta`, BẬT mặc định từ 17/12/2026,
+ * người dùng chốt sau khi thử thật: Zalo đang tắt "Hiển thị trạng thái Đã xem" thì người gửi không thấy gì). Tắt thì đọc trên
+ * web rồi điện thoại vẫn còn số chưa đọc. Kèm lần cuối daemon xem nick này đang bật hay tắt cài đặt đó trong Zalo. Kho chỉ ĐỌC cài đặt đó của Zalo,
  * không bao giờ sửa.
  */
 const ENABLED = "seen_sync_enabled";
@@ -14,7 +15,8 @@ const STATUS = "zalo_seen_status";
 /** `shown`: Zalo đang cho người khác thấy "Đã xem"; null = hỏi Zalo mà không biết được */
 export type ZaloSeenStatus = { shown: boolean | null; checkedAt: string };
 
-export const isSeenSyncEnabled = (db: DatabaseSync): boolean => getMeta(db, ENABLED) === "1";
+/** Chưa chọn gì thì là bật; chỉ người dùng tự tắt mới là tắt */
+export const isSeenSyncEnabled = (db: DatabaseSync): boolean => getMeta(db, ENABLED) !== "0";
 
 /** Bật / tắt. Bỏ yêu cầu đang chờ: những gì đọc trước lúc bật thì không báo */
 export function setSeenSyncEnabled(db: DatabaseSync, enabled: boolean): void {
